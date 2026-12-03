@@ -393,6 +393,16 @@ export const tools: Tool[] = [
     tags: ['裁剪', '旋转', '翻转', '宽高比', 'canvas'],
     status: 'available',
   },
+  {
+    name: '三分钟暂停',
+    slug: 'pause',
+    icon: '🌙',
+    category: 'relax',
+    categoryLabel: '放松解压',
+    desc: '1 / 3 / 5 分钟呼吸引导，三种节奏、五种本地合成环境音，无分数、无打卡、不会输',
+    tags: ['呼吸', '放松', '专注', '解压', '环境音'],
+    status: 'available',
+  },
 ];
 
 export const availableCount = tools.filter((t) => t.status === 'available').length;
@@ -416,6 +426,7 @@ export const categoryMeta: CategoryMeta[] = [
   { key: 'security', label: '安全加密', icon: '🔐', color: 'red', desc: 'JWT、Hash、AES' },
   { key: 'devops', label: '运维部署', icon: '🚀', color: 'purple', desc: 'Nginx、Docker、Cron、IP' },
   { key: 'utils', label: '开发辅助', icon: '🧰', color: 'cyan', desc: '正则、颜色、CSS、HTTP 状态' },
+  { key: 'relax', label: '放松解压', icon: '🌙', color: 'cyan', desc: '呼吸、暂停、留白' },
 ];
 
 /** 分类标签（兼容旧用法） */

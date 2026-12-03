@@ -49,7 +49,7 @@ const shareTarget = `${props.type === 'tool' ? 't' : 'd'}:${props.slug}`
 </script>
 
 <template>
-  <div v-if="!isShareMode" class="flex items-center justify-between mb-6">
+  <div v-if="!isShareMode" class="flex items-center justify-between mb-6 min-h-[34px]">
     <!-- 返回链接 -->
     <a
       :href="backHref"

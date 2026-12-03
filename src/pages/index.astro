@@ -4,7 +4,7 @@ import HomeCatalog from '../components/tools/HomeCatalog.vue';
 import { tools, availableCount, categoryMeta } from '../data/tools';
 ---
 
-<BaseLayout title="ToolHub - 在线开发工具箱" description={`${availableCount} 个纯前端开发工具，覆盖编码转换、文本格式、时间随机、图片工具、安全加密、运维部署、开发辅助 7 大分类，全部在浏览器本地运行，数据不上传`}>
+<BaseLayout title="ToolHub - 在线开发工具箱" description={`${availableCount} 个纯前端工具，${categoryMeta.length} 大分类，覆盖编码转换、文本处理、图片、安全、运维、放松解压等场景，全部在浏览器本地运行，数据不上传`}>
   <!-- Hero（居中） -->
   <section class="max-w-6xl mx-auto px-6 pt-16 pb-0 text-center">
     <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-accent/10 border border-accent/20 text-accent-dark dark:text-accent text-sm font-medium">
@@ -15,7 +15,7 @@ import { tools, availableCount, categoryMeta } from '../data/tools';
       在线工具箱
     </h1>
     <p class="mt-4 mx-auto max-w-[620px] text-base md:text-lg text-gray-600 dark:text-slate-400 leading-relaxed">
-      <strong class="text-accent-dark dark:text-accent font-semibold">{availableCount} 个工具</strong> · <strong class="text-accent-dark dark:text-accent font-semibold">{categoryMeta.length} 大分类</strong>，覆盖编码转换、文本处理、图片、安全、运维等场景，全部在浏览器本地运行。
+      <strong class="text-accent-dark dark:text-accent font-semibold">{availableCount} 个工具</strong> · <strong class="text-accent-dark dark:text-accent font-semibold">{categoryMeta.length} 大分类</strong>，覆盖编码转换、文本处理、图片、安全、运维、放松解压等场景，全部在浏览器本地运行。
     </p>
     <div class="mt-5 flex justify-center gap-10">
       <div>

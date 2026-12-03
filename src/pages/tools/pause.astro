@@ -1,0 +1,76 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PauseBreathing from '../../components/tools/PauseBreathing.vue';
+import PageShareBar from '../../components/PageShareBar.vue';
+---
+<BaseLayout title="三分钟暂停 - ToolHub" description="一个打开就能用的呼吸引导工具：1/3/5 分钟，三种节奏与五种本地合成的环境音，无分数、无打卡、不会输。纯前端运行，不采集任何数据，不能替代专业帮助。">
+  <article class="max-w-3xl mx-auto px-6 py-10">
+    <PageShareBar client:load slug="pause" type="tool" />
+
+    <header class="mb-8">
+      <div class="flex items-center gap-3 mb-3">
+        <span class="text-3xl">🌙</span>
+        <div>
+          <div class="flex items-center gap-2 mb-1 flex-wrap">
+            <span class="px-2 py-0.5 text-xs font-medium rounded-full bg-cyan-100 dark:bg-cyan-900/30 text-cyan-700 dark:text-cyan-300 border border-cyan-200 dark:border-cyan-800">放松练习</span>
+            <span class="px-2 py-0.5 text-xs font-medium rounded-full bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300 border border-green-200 dark:border-green-800">纯前端 · 数据不上传</span>
+          </div>
+          <h1 class="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white">三分钟暂停</h1>
+        </div>
+      </div>
+      <p class="text-gray-600 dark:text-slate-400 max-w-2xl">
+        从忙碌里停一下。选一个节奏和时长，跟着圆环呼吸——没有分数，没有打卡，也不会输。
+        什么时候结束都可以，姿势不必标准，走神了再回来就行。
+      </p>
+      <div class="flex flex-wrap gap-2 mt-4">
+        {['1 / 3 / 5 分钟', '三种呼吸节奏', '可选环境音', '无账号', '无追踪', '可随时结束'].map(s => (
+          <span class="px-3 py-1 text-xs rounded-full bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-slate-400 border border-gray-200 dark:border-slate-700">{s}</span>
+        ))}
+      </div>
+    </header>
+
+    <PauseBreathing client:load />
+
+    <section class="mt-10 p-5 rounded-xl bg-gray-50 dark:bg-slate-900/50 border border-gray-200 dark:border-slate-800 text-sm text-gray-600 dark:text-slate-400">
+      <h2 class="font-semibold text-gray-800 dark:text-slate-200 mb-3">关于这三种节奏</h2>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div>
+          <h3 class="font-medium text-gray-700 dark:text-slate-300 mb-1">平静 4-4</h3>
+          <p class="text-xs leading-relaxed">吸气 4 秒、呼气 4 秒。结构最简单，适合第一次使用。</p>
+        </div>
+        <div>
+          <h3 class="font-medium text-gray-700 dark:text-slate-300 mb-1">箱式 4-4-4-4</h3>
+          <p class="text-xs leading-relaxed">吸、屏、呼、屏各 4 秒。节奏对称，适合在工作间隙打断注意力惯性。</p>
+        </div>
+        <div>
+          <h3 class="font-medium text-gray-700 dark:text-slate-300 mb-1">4-7-8</h3>
+          <p class="text-xs leading-relaxed">吸气 4 秒、屏息 7 秒、呼气 8 秒。呼气更长，适合睡前把节奏放慢。</p>
+        </div>
+      </div>
+      <p class="mt-4 text-xs leading-relaxed text-gray-500 dark:text-slate-400">
+        环境音有细雨、溪流、风声、林间（轻风与稀疏鸟鸣）、暖垫五种，全部由浏览器实时合成，不加载任何音频文件，
+        也不产生流量；音量整体保持克制，开始前选择，进行中可随时静音，结束后自动淡出。
+      </p>
+      <p class="mt-4 text-xs text-gray-500 dark:text-slate-400">
+        这是一个放松练习工具，不是医疗服务，不能替代专业帮助。如果持续感到不适，请寻求专业人士。
+        页面不收集任何数据，关闭即离开。
+      </p>
+    </section>
+
+    <section class="mt-6 p-5 rounded-xl bg-gray-50 dark:bg-slate-900/50 border border-gray-200 dark:border-slate-800 text-sm text-gray-600 dark:text-slate-400">
+      <h2 class="font-semibold text-gray-800 dark:text-slate-200 mb-3">关于这个作品</h2>
+      <p class="text-xs leading-relaxed">
+        「三分钟暂停」是一个打开即用的放松练习小工具：不需要注册，不记录任何数据，也不评判你做得好不好。
+        三种节奏取自常见的呼吸练习方法，环境音由浏览器实时合成；没有任何分数、打卡或连续使用天数。
+      </p>
+      <p class="mt-3 text-xs leading-relaxed">
+        它不承诺效果，也不是医疗器械或心理治疗服务。如果焦虑、失眠或情绪问题持续影响生活，请寻求专业人士的帮助；
+        这个页面只能提供几分钟的停顿。
+      </p>
+      <p class="mt-3 text-xs leading-relaxed text-gray-500 dark:text-slate-500">
+        设计原则：无分数、无打卡、可随时退出；尊重系统的「减少动效」设置；全部逻辑在本地运行。
+        源代码在 <a class="text-gray-700 dark:text-slate-300 underline underline-offset-4 hover:text-gray-900 dark:hover:text-white" href="https://github.com/everwynn/tool-hub" target="_blank" rel="noopener noreferrer">GitHub</a> 公开。
+      </p>
+    </section>
+  </article>
+</BaseLayout>

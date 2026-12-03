@@ -134,6 +134,11 @@
     "target": "password-generator",
     "title": "password-generator"
   },
+  "lk4scb5h": {
+    "type": "tool",
+    "target": "pause",
+    "title": "pause"
+  },
   "picsnzfz": {
     "type": "tool",
     "target": "port-lookup",

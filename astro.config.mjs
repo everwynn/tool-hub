@@ -12,7 +12,8 @@ export default defineConfig({
 
   integrations: [
     vue(),
-    tailwind(),
+    // global.css 已自行引入 @tailwind 三件套，关闭集成默认注入避免每页重复加载一份基础样式
+    tailwind({ applyBaseStyles: false }),
     fixBaseLinks('/tool-hub/'), // 自动追加 base 前缀到内部链接
   ],
 
