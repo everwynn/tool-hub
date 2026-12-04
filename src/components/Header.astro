@@ -10,6 +10,7 @@ const currentPath = rawPath.startsWith(BASE) ? `/${rawPath.slice(BASE.length)}` 
 const navLinks = [
   { href: '/', label: '首页', match: (p: string) => p === '/' },
   { href: `${BASE}#tool-catalog`, label: '全部工具', match: (p: string) => p.startsWith('/tools/') },
+  { href: '/cards/', label: 'HTML 卡片', match: (p: string) => p.startsWith('/cards') },
   { href: '/about/', label: '关于', match: (p: string) => p.startsWith('/about') },
 ];
 ---

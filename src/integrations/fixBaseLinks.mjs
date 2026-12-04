@@ -25,6 +25,10 @@ export default function fixBaseLinks(basePath) {
                         if (entry.isDirectory()) {
                             scanHtml(fullPath);
                         } else if (entry.name.endsWith('.html')) {
+                            // 单文件卡片（public/cards/）供用户下载后离线打开，保持原样不改写
+                            const relPath = path.relative(distDir, fullPath).split(path.sep).join('/');
+                            if (relPath.startsWith('cards/')) continue;
+
                             let html = fs.readFileSync(fullPath, 'utf8');
                 
                             // 动态构建正则：排除已含 base 前缀、_astro、assets、http、# 的链接

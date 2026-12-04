@@ -1,0 +1,483 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>日历表 · HTML 卡片</title>
+<meta name="description" content="单文件日历，支持月份切换、今天高亮与本地备忘，下载后可离线使用">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  :root {
+    color-scheme: light dark;
+    --bg: #f1f5f9;
+    --surface: #ffffff;
+    --surface-2: #f8fafc;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --muted: #64748b;
+    --accent: #059669;
+    --accent-soft: rgba(16, 185, 129, .12);
+    --on-accent: #ffffff;
+    --danger: #dc2626;
+    --shadow: 0 1px 2px rgba(15, 23, 42, .05), 0 10px 28px -18px rgba(15, 23, 42, .28);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #020617;
+      --surface: #0f172a;
+      --surface-2: #131f36;
+      --border: #1e293b;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #34d399;
+      --accent-soft: rgba(52, 211, 153, .14);
+      --on-accent: #052e16;
+      --danger: #f87171;
+      --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 14px 34px -20px rgba(0, 0, 0, .9);
+    }
+  }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .app { max-width: 560px; margin: 0 auto; padding: 20px 16px 40px; }
+  .head { margin-bottom: 16px; }
+  .head h1 { margin: 0; font-size: 19px; letter-spacing: .01em; }
+  .head p { margin: 5px 0 0; font-size: 12px; color: var(--muted); }
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    box-shadow: var(--shadow);
+    padding: 14px;
+  }
+  .monthbar { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .month-label { flex: 1; text-align: center; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 340px) {
+    .month-label { font-size: 14px; }
+  }
+  .icon-btn {
+    width: 36px; height: 36px; flex: none;
+    display: inline-flex; align-items: center; justify-content: center;
+    border: 1px solid var(--border); border-radius: 10px;
+    background: var(--surface-2); color: var(--text);
+    font-size: 16px; line-height: 1; cursor: pointer;
+    transition: border-color .15s, color .15s;
+  }
+  .icon-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .icon-btn:active { transform: scale(.96); }
+  .ghost-btn {
+    height: 36px; padding: 0 12px; flex: none;
+    border: 1px solid var(--border); border-radius: 10px;
+    background: transparent; color: var(--muted);
+    font-size: 13px; cursor: pointer;
+  }
+  .ghost-btn:hover { color: var(--accent); border-color: var(--accent); }
+  /* minmax(0,1fr)：窄屏下允许列收缩，避免 aspect-ratio + min-height 反向撑宽导致横向溢出 */
+    .weekdays, .grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+  .weekdays span { padding: 4px 0; text-align: center; font-size: 12px; color: var(--muted); }
+  .day {
+    position: relative;
+    min-height: 38px;
+    aspect-ratio: 1;
+    display: flex; align-items: center; justify-content: center;
+    border: 0; border-radius: 10px;
+    background: transparent; color: var(--text);
+    font-family: inherit; font-size: 14px;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    transition: background-color .12s;
+  }
+  .day:hover { background: var(--accent-soft); }
+  /* 极窄屏（如 320px）：格子随列宽收缩，避免 min-height 反向撑宽造成相邻格子重叠 */
+  @media (max-width: 340px) {
+    .day { min-height: 0; aspect-ratio: auto; height: 34px; }
+    .ghost-btn { padding: 0 8px; }
+  }
+  .day:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .day.other { opacity: .4; }
+  .day.today { color: var(--accent); font-weight: 700; box-shadow: inset 0 0 0 1.5px var(--accent); }
+  .day.selected { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+  .day.selected.today { box-shadow: none; }
+  .day.has-note::after {
+    content: "";
+    position: absolute; bottom: 5px; left: 50%;
+    width: 4px; height: 4px; margin-left: -2px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+  .day.selected.has-note::after { background: var(--on-accent); }
+  .editor { margin-top: 12px; }
+  .editor[hidden] { display: none; }
+  .editor-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .editor-date { font-size: 14px; font-weight: 600; }
+  .editor-close {
+    border: 0; background: transparent; color: var(--muted);
+    font-size: 18px; line-height: 1; padding: 4px 6px; cursor: pointer;
+  }
+  .editor-close:hover { color: var(--text); }
+  textarea {
+    width: 100%; min-height: 76px; resize: vertical;
+    padding: 10px 12px;
+    border: 1px solid var(--border); border-radius: 10px;
+    background: var(--surface-2); color: var(--text);
+    font-family: inherit; font-size: 14px; line-height: 1.5;
+  }
+  textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; }
+  .editor-actions { display: flex; gap: 8px; margin-top: 8px; }
+  .btn-primary {
+    flex: 1; height: 38px;
+    border: 0; border-radius: 10px;
+    background: var(--accent); color: var(--on-accent);
+    font-family: inherit; font-size: 14px; font-weight: 600;
+    cursor: pointer;
+  }
+  .btn-primary:active { transform: scale(.99); }
+  .btn-danger {
+    height: 38px; padding: 0 14px;
+    border: 1px solid var(--border); border-radius: 10px;
+    background: transparent; color: var(--danger);
+    font-family: inherit; font-size: 14px;
+    cursor: pointer;
+  }
+  .btn-danger:hover { border-color: var(--danger); }
+  .hint { margin: 12px 0 0; text-align: center; font-size: 12px; line-height: 1.6; color: var(--muted); }
+  /* 悬停预览浮层：定位在日期格正上方（仅鼠标设备绑定，见脚本） */
+  .tip {
+    position: fixed; z-index: 50;
+    max-width: 240px;
+    padding: 7px 10px;
+    border: 1px solid var(--border); border-radius: 10px;
+    background: var(--surface); color: var(--text);
+    box-shadow: var(--shadow);
+    font-size: 12px; line-height: 1.55;
+    /* 不裁行数，全文展示（line-clamp 与 pre-wrap 不兼容且会露出 padding 区） */
+    white-space: pre-wrap; word-break: break-word;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity .12s ease;
+  }
+  .tip.show { opacity: 1; }
+  /* 向下箭头：外层描边色 + 内层背景色，与气泡边框衔接 */
+  .tip::before, .tip::after {
+    content: ""; position: absolute; left: var(--arrow-x, 50%);
+    border: 6px solid transparent; margin-left: -6px; bottom: -12px;
+    border-top-color: var(--border);
+  }
+  .tip::after {
+    border-width: 5px; margin-left: -5px; bottom: -10px;
+    border-top-color: var(--surface);
+  }
+  .tip.below::before { bottom: auto; top: -12px; border-top-color: transparent; border-bottom-color: var(--border); }
+  .tip.below::after { bottom: auto; top: -10px; border-top-color: transparent; border-bottom-color: var(--surface); }
+</style>
+</head>
+<body>
+<main class="app">
+  <header class="head">
+    <h1>日历表</h1>
+    <p>点击日期写备忘 · 数据只保存在这台设备的浏览器里</p>
+  </header>
+
+  <section class="panel" aria-label="月历">
+    <div class="monthbar">
+      <button class="icon-btn" id="prev" type="button" aria-label="上一个月">‹</button>
+      <div class="month-label" id="monthLabel" aria-live="polite"></div>
+      <button class="ghost-btn" id="todayBtn" type="button">今天</button>
+      <button class="icon-btn" id="next" type="button" aria-label="下一个月">›</button>
+    </div>
+    <div class="weekdays" aria-hidden="true">
+      <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
+    </div>
+    <div class="grid" id="grid" role="group" aria-label="日期"></div>
+  </section>
+
+  <section class="panel editor" id="editor" hidden aria-label="编辑备忘">
+    <div class="editor-head">
+      <span class="editor-date" id="editorDate"></span>
+      <button class="editor-close" id="editorClose" type="button" aria-label="关闭">×</button>
+    </div>
+    <textarea id="noteInput" maxlength="200" placeholder="写点什么…（最多 200 字，Ctrl + Enter 保存）"></textarea>
+    <div class="editor-actions">
+      <button class="btn-primary" id="saveBtn" type="button">保存</button>
+      <button class="btn-danger" id="deleteBtn" type="button">删除备忘</button>
+    </div>
+  </section>
+
+  <p class="hint">单文件页面，可下载到本地离线使用。<br>清空内容并保存即可删除备忘。</p>
+</main>
+<div class="tip" id="tip" role="tooltip" aria-hidden="true"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  var STORE_KEY = 'html-card.calendar.notes.v1';
+  var MAX_LEN = 200;
+  var WEEKDAY_NAMES = ['日', '一', '二', '三', '四', '五', '六'];
+
+  var grid = document.getElementById('grid');
+  var monthLabel = document.getElementById('monthLabel');
+  var editor = document.getElementById('editor');
+  var editorDate = document.getElementById('editorDate');
+  var noteInput = document.getElementById('noteInput');
+  var saveBtn = document.getElementById('saveBtn');
+  var deleteBtn = document.getElementById('deleteBtn');
+  var prevBtn = document.getElementById('prev');
+  var nextBtn = document.getElementById('next');
+  var todayBtn = document.getElementById('todayBtn');
+  var editorClose = document.getElementById('editorClose');
+
+  var notes = loadNotes();
+  var view = new Date();
+  var selectedKey = null;
+
+  function pad(n) { return String(n).padStart(2, '0'); }
+  function keyOf(y, m, d) { return y + '-' + pad(m + 1) + '-' + pad(d); }
+  function todayKey() {
+    var t = new Date();
+    return keyOf(t.getFullYear(), t.getMonth(), t.getDate());
+  }
+
+  function loadNotes() {
+    try {
+      var raw = JSON.parse(localStorage.getItem(STORE_KEY) || '{}');
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+      var out = {};
+      Object.keys(raw).forEach(function (key) {
+        var val = raw[key];
+        if (/^\d{4}-\d{2}-\d{2}$/.test(key) && typeof val === 'string' && val.trim()) {
+          out[key] = val.slice(0, MAX_LEN);
+        }
+      });
+      return out;
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function persist() {
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify(notes));
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function render() {
+    var y = view.getFullYear();
+    var m = view.getMonth();
+    monthLabel.textContent = y + ' 年 ' + (m + 1) + ' 月';
+
+    var offset = (new Date(y, m, 1).getDay() + 6) % 7;
+    var start = new Date(y, m, 1 - offset);
+    var tKey = todayKey();
+    var frag = document.createDocumentFragment();
+
+    for (var i = 0; i < 42; i++) {
+      var d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+      var key = keyOf(d.getFullYear(), d.getMonth(), d.getDate());
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'day';
+      btn.textContent = String(d.getDate());
+      btn.dataset.key = key;
+
+      var label = d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日';
+      if (d.getMonth() !== m) btn.classList.add('other');
+      if (key === tKey) btn.classList.add('today');
+      if (key === selectedKey) btn.classList.add('selected');
+      if (notes[key]) {
+        btn.classList.add('has-note');
+        label += '，有备忘';
+      }
+      btn.setAttribute('aria-label', label);
+      btn.setAttribute('aria-pressed', key === selectedKey ? 'true' : 'false');
+
+      frag.appendChild(btn);
+    }
+
+    grid.replaceChildren(frag);
+    hideTip();
+  }
+
+  function weekdayName(key) {
+    var parts = key.split('-').map(Number);
+    return '周' + WEEKDAY_NAMES[new Date(parts[0], parts[1] - 1, parts[2]).getDay()];
+  }
+
+  function openEditor(key) {
+    selectedKey = key;
+    var parts = key.split('-').map(Number);
+    editorDate.textContent = parts[1] + ' 月 ' + parts[2] + ' 日 · ' + weekdayName(key);
+    noteInput.value = notes[key] || '';
+    deleteBtn.hidden = !notes[key];
+    editor.hidden = false;
+    saveBtn.textContent = '保存';
+
+    if (window.matchMedia('(max-width: 640px)').matches) {
+      editor.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+  }
+
+  function closeEditor() {
+    selectedKey = null;
+    editor.hidden = true;
+    render();
+  }
+
+  function saveNote() {
+    if (!selectedKey) return;
+    var value = noteInput.value.trim().slice(0, MAX_LEN);
+    if (value) {
+      notes[selectedKey] = value;
+    } else {
+      delete notes[selectedKey];
+    }
+    var ok = persist();
+    deleteBtn.hidden = !notes[selectedKey];
+    render();
+
+    saveBtn.textContent = ok ? '已保存 ✓' : '保存失败';
+    window.setTimeout(function () { saveBtn.textContent = '保存'; }, 1400);
+  }
+
+  grid.addEventListener('click', function (event) {
+    hideTip();
+    var btn = event.target.closest('.day');
+    if (!btn) return;
+    var key = btn.dataset.key;
+    var parts = key.split('-').map(Number);
+    var target = new Date(parts[0], parts[1] - 1, parts[2]);
+    if (target.getMonth() !== view.getMonth() || target.getFullYear() !== view.getFullYear()) {
+      view = target;
+    }
+    // 先 openEditor 设置 selectedKey，再 render，否则本次渲染画不出选中高亮
+    openEditor(key);
+    render();
+  });
+
+  prevBtn.addEventListener('click', function () {
+    view = new Date(view.getFullYear(), view.getMonth() - 1, 1);
+    render();
+  });
+
+  nextBtn.addEventListener('click', function () {
+    view = new Date(view.getFullYear(), view.getMonth() + 1, 1);
+    render();
+  });
+
+  todayBtn.addEventListener('click', function () {
+    view = new Date();
+    selectedKey = todayKey();
+    render();
+    openEditor(selectedKey);
+  });
+
+  saveBtn.addEventListener('click', saveNote);
+
+  deleteBtn.addEventListener('click', function () {
+    if (!selectedKey) return;
+    delete notes[selectedKey];
+    persist();
+    noteInput.value = '';
+    deleteBtn.hidden = true;
+    render();
+    saveBtn.textContent = '已删除';
+    window.setTimeout(function () { saveBtn.textContent = '保存'; }, 1200);
+  });
+
+  editorClose.addEventListener('click', closeEditor);
+
+  noteInput.addEventListener('keydown', function (event) {
+    if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+      event.preventDefault();
+      saveNote();
+    }
+    if (event.key === 'Escape') closeEditor();
+  });
+
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape' && !editor.hidden && document.activeElement !== noteInput) {
+      closeEditor();
+    }
+  });
+
+  // ---- 悬停预览浮层 ----
+  var tip = document.getElementById('tip');
+  var tipTimer = null;
+  var tipOwner = null;
+
+  function hideTip() {
+    window.clearTimeout(tipTimer);
+    tipOwner = null;
+    tip.classList.remove('show', 'below');
+    tip.setAttribute('aria-hidden', 'true');
+  }
+
+  function showTip(btn, text) {
+    tip.textContent = text;
+    tip.classList.remove('below');
+    tip.setAttribute('aria-hidden', 'false');
+    tip.classList.add('show');
+
+    var r = btn.getBoundingClientRect();
+    var tw = tip.offsetWidth;
+    var th = tip.offsetHeight;
+    var gap = 10; // 气泡与格子间距（含箭头）
+
+    // 水平居中于格子，并限幅在视口内（iframe 预览时视口更窄）
+    var left = r.left + r.width / 2 - tw / 2;
+    left = Math.max(6, Math.min(left, window.innerWidth - tw - 6));
+
+    // 默认在格子正上方；上方放不下时翻到下方
+    var top = r.top - th - gap;
+    if (top < 6) {
+      top = r.bottom + gap;
+      tip.classList.add('below');
+    }
+
+    tip.style.left = left + 'px';
+    tip.style.top = top + 'px';
+    // 箭头指向格子中心（限幅避免箭尖跑出圆角）
+    var arrowX = r.left + r.width / 2 - left;
+    arrowX = Math.max(12, Math.min(arrowX, tw - 12));
+    tip.style.setProperty('--arrow-x', arrowX + 'px');
+  }
+
+  // 只在支持悬停的鼠标设备上绑定，触屏不绑，避免 sticky hover 干扰点击
+  if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+    grid.addEventListener('mouseover', function (event) {
+      var btn = event.target.closest('.day');
+      if (!btn || btn === tipOwner) return;
+      var key = btn.dataset.key;
+      if (!notes[key]) return;
+      window.clearTimeout(tipTimer);
+      tipOwner = btn;
+      tipTimer = window.setTimeout(function () {
+        if (tipOwner === btn && document.body.contains(btn)) showTip(btn, notes[key]);
+      }, 260);
+    });
+
+    grid.addEventListener('mouseout', function (event) {
+      var btn = event.target.closest('.day');
+      if (!btn) return;
+      if (event.relatedTarget && btn.contains(event.relatedTarget)) return;
+      if (tipOwner === btn) hideTip();
+      else window.clearTimeout(tipTimer);
+    });
+
+    window.addEventListener('scroll', hideTip, true);
+  }
+
+  render();
+})();
+</script>
+</body>
+</html>

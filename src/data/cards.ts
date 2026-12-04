@@ -1,0 +1,40 @@
+/**
+ * HTML 卡片数据源
+ * 每个卡片对应 public/cards/<slug>.html 的一个自包含单文件，
+ * 构建时原样复制到 dist，供用户下载后离线打开
+ */
+
+export interface HtmlCard {
+  /** 文件名（不含 .html） */
+  slug: string;
+  name: string;
+  icon: string;
+  desc: string;
+  tags: string[];
+}
+
+export const cards: HtmlCard[] = [
+  {
+    slug: 'calendar',
+    name: '日历表',
+    icon: '📅',
+    desc: '月视图日历，支持月份切换、今天高亮与本地备忘。点击任意日期就能写一条记录，有备忘的日期会显示圆点。',
+    tags: ['月视图', '本地备忘', '离线可用'],
+  },
+  {
+    slug: 'timestamp',
+    name: '时间戳转换',
+    icon: '🕐',
+    desc: 'Unix 时间戳与本地时间双向转换，自动识别秒/毫秒，附带 UTC 和相对时间。在线版支持 8 个时区对照，这是离线精简版。',
+    tags: ['Unix 时间戳', '双向转换', '秒/毫秒'],
+  },
+  {
+    slug: 'wheel',
+    name: '转盘',
+    icon: '🎯',
+    desc: '犹豫不决时转一下。选项可增删改，随机转动后缓动停靠，指针所指即结果，选项保存在本机浏览器。',
+    tags: ['随机决策', '可编辑选项', 'Canvas'],
+  },
+];
+
+export const cardCount = cards.length;

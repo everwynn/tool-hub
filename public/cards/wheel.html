@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>转盘 · HTML 卡片</title>
+<meta name="description" content="可编辑选项的随机转盘，随机转动后缓动停靠，单文件离线可用">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  :root {
+    color-scheme: light dark;
+    --bg: #f1f5f9;
+    --surface: #ffffff;
+    --surface-2: #f8fafc;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --muted: #64748b;
+    --accent: #059669;
+    --on-accent: #ffffff;
+    --danger: #dc2626;
+    --pointer: #ef4444;
+    --shadow: 0 1px 2px rgba(15, 23, 42, .05), 0 10px 28px -18px rgba(15, 23, 42, .28);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #020617;
+      --surface: #0f172a;
+      --surface-2: #131f36;
+      --border: #1e293b;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #34d399;
+      --on-accent: #052e16;
+      --danger: #f87171;
+      --pointer: #f87171;
+      --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 14px 34px -20px rgba(0, 0, 0, .9);
+    }
+  }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .app { max-width: 560px; margin: 0 auto; padding: 20px 16px 40px; }
+  .head { margin-bottom: 14px; }
+  .head h1 { margin: 0; font-size: 19px; letter-spacing: .01em; }
+  .head p { margin: 5px 0 0; font-size: 12px; color: var(--muted); }
+  .stage {
+    position: relative;
+    width: 100%;
+    max-width: 400px;
+    margin: 0 auto;
+    aspect-ratio: 1;
+  }
+  canvas { display: block; width: 100%; height: 100%; }
+  .pointer {
+    position: absolute; top: -2px; left: 50%;
+    width: 0; height: 0;
+    transform: translateX(-50%);
+    border-left: 9px solid transparent;
+    border-right: 9px solid transparent;
+    border-top: 17px solid var(--pointer);
+    filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .35));
+    z-index: 2;
+    pointer-events: none;
+  }
+  .spin {
+    position: absolute; top: 50%; left: 50%;
+    width: 88px; height: 88px;
+    margin: -44px 0 0 -44px;
+    border-radius: 50%;
+    border: 4px solid var(--surface);
+    background: var(--accent); color: var(--on-accent);
+    font-family: inherit; font-size: 14px; font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, .28);
+    z-index: 2;
+  }
+  .spin:active { transform: scale(.97); }
+  .spin:disabled { opacity: .75; cursor: default; }
+  .result {
+    min-height: 44px;
+    margin: 12px auto 16px;
+    padding: 10px 16px;
+    max-width: 400px;
+    border-radius: 12px;
+    border: 1px dashed var(--border);
+    text-align: center;
+    font-size: 15px;
+    color: var(--muted);
+    word-break: break-all;
+  }
+  .result.done {
+    border-style: solid;
+    border-color: var(--accent);
+    color: var(--accent);
+    font-weight: 700;
+  }
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    box-shadow: var(--shadow);
+    padding: 14px;
+  }
+  .panel-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  h2 { margin: 0; font-size: 14px; font-weight: 600; }
+  .ghost {
+    height: 30px; padding: 0 10px;
+    border: 1px solid var(--border); border-radius: 8px;
+    background: transparent; color: var(--muted);
+    font-family: inherit; font-size: 12px; cursor: pointer;
+  }
+  .ghost:hover { color: var(--accent); border-color: var(--accent); }
+  .opt-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .opt-idx {
+    width: 18px; flex: none;
+    text-align: center;
+    font-size: 12px; color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .opt-row input {
+    flex: 1; min-width: 0; height: 38px;
+    padding: 0 10px;
+    border: 1px solid var(--border); border-radius: 9px;
+    background: var(--surface-2); color: var(--text);
+    font-family: inherit; font-size: 14px;
+  }
+  .opt-row input:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; }
+  .opt-del {
+    width: 34px; height: 34px; flex: none;
+    border: 1px solid var(--border); border-radius: 9px;
+    background: transparent; color: var(--muted);
+    font-family: inherit; font-size: 17px; line-height: 1;
+    cursor: pointer;
+  }
+  .opt-del:hover { color: var(--danger); border-color: var(--danger); }
+  .opt-del:disabled { opacity: .35; cursor: default; }
+  .add {
+    width: 100%; height: 38px;
+    border: 1px dashed var(--border); border-radius: 10px;
+    background: transparent; color: var(--muted);
+    font-family: inherit; font-size: 13px; cursor: pointer;
+  }
+  .add:hover { color: var(--accent); border-color: var(--accent); }
+  .add:disabled { opacity: .45; cursor: default; }
+  .hint { margin: 12px 0 0; text-align: center; font-size: 12px; line-height: 1.6; color: var(--muted); }
+</style>
+</head>
+<body>
+<main class="app">
+  <header class="head">
+    <h1>转盘</h1>
+    <p>犹豫不决时转一下 · 选项只保存在这台设备的浏览器里</p>
+  </header>
+
+  <div class="stage" id="stage">
+    <canvas id="wheel" role="img" aria-label="转盘"></canvas>
+    <div class="pointer" aria-hidden="true"></div>
+    <button class="spin" id="spinBtn" type="button">开始</button>
+  </div>
+
+  <div class="result" id="result" aria-live="polite">点击「开始」抽取</div>
+
+  <section class="panel" aria-label="选项设置">
+    <div class="panel-head">
+      <h2>选项</h2>
+      <button class="ghost" id="resetBtn" type="button">恢复默认</button>
+    </div>
+    <div id="list"></div>
+    <button class="add" id="addBtn" type="button">+ 添加选项</button>
+  </section>
+
+  <p class="hint">最少 2 项，最多 12 项，每项最多 16 个字。<br>单文件页面，可下载到本地离线使用。</p>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  var STORE_KEY = 'html-card.wheel.options.v1';
+  var MIN_OPTIONS = 2;
+  var MAX_OPTIONS = 12;
+  var MAX_LABEL = 16;
+  var DEFAULT_OPTIONS = ['是', '不是', '再想想', '问别人', '抛硬币', '随缘'];
+
+  var stage = document.getElementById('stage');
+  var canvas = document.getElementById('wheel');
+  var ctx = canvas.getContext('2d');
+  var spinBtn = document.getElementById('spinBtn');
+  var resetBtn = document.getElementById('resetBtn');
+  var addBtn = document.getElementById('addBtn');
+  var listEl = document.getElementById('list');
+  var resultEl = document.getElementById('result');
+
+  var options = loadOptions();
+  var rotation = 0;
+  var spinning = false;
+  var highlight = -1;
+
+  var RANDOM = {
+    next: function () {
+      if (window.crypto && typeof window.crypto.getRandomValues === 'function') {
+        var buf = new Uint32Array(1);
+        window.crypto.getRandomValues(buf);
+        return buf[0] / 4294967296;
+      }
+      return Math.random();
+    }
+  };
+
+  function loadOptions() {
+    try {
+      var raw = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+      if (Array.isArray(raw)) {
+        var cleaned = raw
+          .filter(function (item) { return typeof item === 'string' && item.trim(); })
+          .map(function (item) { return item.trim().slice(0, MAX_LABEL); })
+          .slice(0, MAX_OPTIONS);
+        if (cleaned.length >= MIN_OPTIONS) return cleaned;
+      }
+    } catch (e) { /* 使用默认值 */ }
+    return DEFAULT_OPTIONS.slice();
+  }
+
+  function persist() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(options)); } catch (e) { /* 忽略写入失败 */ }
+  }
+
+  function colorOf(index, total) {
+    var hue = Math.round(index * 360 / total + 150) % 360;
+    var light = index % 2 === 0 ? 42 : 50;
+    return 'hsl(' + hue + ', 60%, ' + light + '%)';
+  }
+
+  function truncate(text, max) {
+    var chars = Array.from(text);
+    if (chars.length <= max) return text;
+    return chars.slice(0, max - 1).join('') + '…';
+  }
+
+  function draw() {
+    var size = Math.min(canvas.clientWidth || stage.clientWidth, 460);
+    if (!size) return;
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(size * dpr);
+    canvas.height = Math.round(size * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, size, size);
+
+    var total = options.length;
+    if (!total) return;
+
+    var cx = size / 2;
+    var cy = size / 2;
+    var radius = size / 2 - 4;
+    var slice = (Math.PI * 2) / total;
+    var fontSize = Math.max(11, Math.min(15, radius * 0.085));
+    var maxChars = total > 8 ? 5 : 7;
+
+    for (var i = 0; i < total; i++) {
+      var start = -Math.PI / 2 + i * slice + rotation;
+      var end = start + slice;
+
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, radius, start, end);
+      ctx.closePath();
+      ctx.fillStyle = colorOf(i, total);
+      ctx.fill();
+
+      if (i === highlight) {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.24)';
+        ctx.fill();
+      }
+
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.12)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      var mid = start + slice / 2;
+      ctx.rotate(mid);
+      // 指向左半圆时翻转 180°，避免文字上下倒置
+      var flipped = Math.cos(mid) < 0;
+      if (flipped) {
+        ctx.rotate(Math.PI);
+        ctx.textAlign = 'left';
+      } else {
+        ctx.textAlign = 'right';
+      }
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '600 ' + fontSize + 'px -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.25)';
+      ctx.shadowBlur = 2;
+      ctx.fillText(truncate(options[i], maxChars), flipped ? -(radius - 14) : radius - 14, 0);
+      ctx.restore();
+    }
+  }
+
+  function winnerIndex() {
+    var total = options.length;
+    var slice = (Math.PI * 2) / total;
+    var pointerOffset = ((-rotation) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+    return Math.floor(pointerOffset / slice) % total;
+  }
+
+  function spin() {
+    if (spinning || options.length < MIN_OPTIONS) return;
+    spinning = true;
+    highlight = -1;
+    resultEl.classList.remove('done');
+    resultEl.textContent = '转动中…';
+    spinBtn.disabled = true;
+    spinBtn.textContent = '转动中';
+
+    rotation = ((rotation % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+    var from = rotation;
+    var turns = 10 + RANDOM.next() * 4;
+    var extra = RANDOM.next();
+    var delta = (turns + extra) * Math.PI * 2;
+    var duration = 3600 + RANDOM.next() * 1200;
+    var startedAt = performance.now();
+
+    function frame(now) {
+      var t = Math.min(1, (now - startedAt) / duration);
+      var eased = 1 - Math.pow(1 - t, 4);
+      rotation = from + delta * eased;
+      draw();
+
+      if (t < 1) {
+        requestAnimationFrame(frame);
+        return;
+      }
+
+      rotation = ((rotation % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+      spinning = false;
+      spinBtn.disabled = false;
+      spinBtn.textContent = '再转一次';
+      highlight = winnerIndex();
+      draw();
+      resultEl.textContent = options[highlight];
+      resultEl.classList.add('done');
+    }
+
+    requestAnimationFrame(frame);
+  }
+
+  function renderList() {
+    var frag = document.createDocumentFragment();
+    var total = options.length;
+
+    options.forEach(function (option, index) {
+      var row = document.createElement('div');
+      row.className = 'opt-row';
+
+      var idx = document.createElement('span');
+      idx.className = 'opt-idx';
+      idx.textContent = String(index + 1);
+
+      var input = document.createElement('input');
+      input.type = 'text';
+      input.value = option;
+      input.maxLength = MAX_LABEL;
+      input.setAttribute('aria-label', '选项 ' + (index + 1));
+
+      input.addEventListener('input', function () {
+        if (spinning) return;
+        options[index] = input.value;
+        highlight = -1;
+        persist();
+        draw();
+      });
+
+      input.addEventListener('blur', function () {
+        var value = input.value.trim().slice(0, MAX_LABEL);
+        if (!value) value = '选项 ' + (index + 1);
+        options[index] = value;
+        input.value = value;
+        persist();
+        draw();
+      });
+
+      var del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'opt-del';
+      del.textContent = '×';
+      del.setAttribute('aria-label', '删除选项 ' + (index + 1));
+      del.disabled = total <= MIN_OPTIONS || spinning;
+      del.addEventListener('click', function () {
+        if (spinning || options.length <= MIN_OPTIONS) return;
+        options.splice(index, 1);
+        highlight = -1;
+        persist();
+        renderList();
+        draw();
+      });
+
+      row.appendChild(idx);
+      row.appendChild(input);
+      row.appendChild(del);
+      frag.appendChild(row);
+    });
+
+    listEl.replaceChildren(frag);
+    addBtn.disabled = options.length >= MAX_OPTIONS || spinning;
+  }
+
+  function addOption() {
+    if (spinning || options.length >= MAX_OPTIONS) return;
+    options.push('选项 ' + (options.length + 1));
+    highlight = -1;
+    persist();
+    renderList();
+    draw();
+    var inputs = listEl.querySelectorAll('input');
+    var last = inputs[inputs.length - 1];
+    if (last) { last.focus(); last.select(); }
+  }
+
+  function resetOptions() {
+    if (spinning) return;
+    options = DEFAULT_OPTIONS.slice();
+    highlight = -1;
+    persist();
+    renderList();
+    draw();
+    resultEl.classList.remove('done');
+    resultEl.textContent = '点击「开始」抽取';
+    spinBtn.textContent = '开始';
+  }
+
+  spinBtn.addEventListener('click', spin);
+  addBtn.addEventListener('click', addOption);
+  resetBtn.addEventListener('click', resetOptions);
+
+  if (window.ResizeObserver) {
+    new ResizeObserver(function () { draw(); }).observe(stage);
+  } else {
+    window.addEventListener('resize', draw);
+  }
+
+  renderList();
+  draw();
+})();
+</script>
+</body>
+</html>

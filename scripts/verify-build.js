@@ -49,7 +49,8 @@ if (!existsSync(outDir)) {
 
 // 无需全局样式的页面前缀：
 // s/<token>/ 是分享跳转容器页（iframe 加载目标页），自带内联样式，不引 Tailwind
-const NO_STYLE_PREFIXES = ['s/'];
+// cards/ 是可下载的单文件卡片，样式全部内联，且要保证下载后离线可用
+const NO_STYLE_PREFIXES = ['s/', 'cards/'];
 
 const htmlFiles = walk(outDir).filter((file) => {
   const rel = relative(outDir, file).split(sep).join('/');
