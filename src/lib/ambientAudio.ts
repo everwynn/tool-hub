@@ -19,6 +19,8 @@ export interface AmbientEngine {
   stop(fadeSeconds?: number): void
   /** 静音只把主音量降到 0，音景节点继续运行，恢复时无需重建 */
   setMuted(muted: boolean): void
+  /** 调整音量系数（0–1），播放中的音景会平滑过渡 */
+  setVolume(level: number): void
   /** 彻底释放（组件卸载时调用） */
   dispose(): void
 }
@@ -37,6 +39,7 @@ export function createAmbientEngine(): AmbientEngine {
   let layer: Layer | null = null
   let current: SoundId | null = null
   let muted = false
+  let volume = 0.7
   let suspendTimer: ReturnType<typeof setTimeout> | null = null
 
   const Ctor: typeof AudioContext | undefined =
@@ -53,6 +56,10 @@ export function createAmbientEngine(): AmbientEngine {
     master.gain.value = 0
     master.connect(ctx.destination)
     return ctx
+  }
+
+  function targetGain() {
+    return muted ? 0 : TARGET_VOLUME * volume
   }
 
   function rampVolume(value: number, seconds: number) {
@@ -262,14 +269,14 @@ export function createAmbientEngine(): AmbientEngine {
       suspendTimer = null
     }
     if (current === id && layer) {
-      rampVolume(muted ? 0 : TARGET_VOLUME, 0.6)
+      rampVolume(targetGain(), 0.6)
       return
     }
     releaseLayer(0.2)
     layer = buildLayer(context, id, master)
     current = id
     layer.sources.forEach((source) => source.start())
-    rampVolume(muted ? 0 : TARGET_VOLUME, 2.4)
+    rampVolume(targetGain(), 2.4)
   }
 
   function stop(fadeSeconds = 1.2) {
@@ -285,7 +292,12 @@ export function createAmbientEngine(): AmbientEngine {
 
   function setMuted(next: boolean) {
     muted = next
-    if (ctx && layer) rampVolume(next ? 0 : TARGET_VOLUME, 0.4)
+    if (ctx && layer) rampVolume(targetGain(), 0.4)
+  }
+
+  function setVolume(next: number) {
+    volume = Math.min(1, Math.max(0, next))
+    if (ctx && layer) rampVolume(targetGain(), 0.15)
   }
 
   function dispose() {
@@ -302,5 +314,5 @@ export function createAmbientEngine(): AmbientEngine {
     }
   }
 
-  return { supported: Boolean(Ctor), play, stop, setMuted, dispose }
+  return { supported: Boolean(Ctor), play, stop, setMuted, setVolume, dispose }
 }

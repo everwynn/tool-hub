@@ -10,7 +10,7 @@
 //   · 无分数、无打卡、不会输；纯本地运行，不采集任何数据
 // ============================================================
 
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { createAmbientEngine, type AmbientEngine, type SoundId } from '../../lib/ambientAudio'
 
 type PhaseKey = 'inhale' | 'holdIn' | 'exhale' | 'holdOut'
@@ -111,6 +111,12 @@ const reduceMotion = ref(false)
 const soundId = ref<SoundChoice>('none')
 const audioMuted = ref(false)
 const audioSupported = ref(false)
+const volume = ref(70)
+const endedEarly = ref(false)
+
+const startButtonRef = ref<HTMLButtonElement | null>(null)
+const runningHeadingRef = ref<HTMLElement | null>(null)
+const doneMessageRef = ref<HTMLElement | null>(null)
 
 let phaseTimer: ReturnType<typeof setTimeout> | null = null
 let tickTimer: ReturnType<typeof setInterval> | null = null
@@ -122,6 +128,10 @@ const pace = computed(() => PACES.find((p) => p.id === paceId.value)!)
 const phase = computed(() => pace.value.phases[phaseIndex.value]!)
 const durationLabel = computed(() => `${duration.value / 60} 分钟`)
 const soundName = computed(() => SOUNDS.find((s) => s.id === soundId.value)?.name ?? '环境音')
+const isSilent = computed(() => audioMuted.value || volume.value === 0)
+const audioStatusLabel = computed(() =>
+  isSilent.value ? '环境音已静音 · 点击恢复' : `环境音 · ${soundName.value} · 点击静音`,
+)
 
 // 圆环缩放：吸气/屏息保持放大，呼气/屏息保持收缩；idle 与 done 停在收缩态
 const ringScale = computed(() => {
@@ -161,6 +171,7 @@ function clearTimers() {
 
 function start() {
   clearTimers()
+  endedEarly.value = false
   stage.value = 'running'
   phaseIndex.value = 0
   const now = performance.now()
@@ -169,6 +180,7 @@ function start() {
   runPhase(0, now)
   tickTimer = setInterval(tick, 200)
   if (soundId.value !== 'none') engine?.play(soundId.value)
+  nextTick(() => runningHeadingRef.value?.focus({ preventScroll: true }))
 }
 
 function runPhase(index: number, from = performance.now()) {
@@ -196,19 +208,29 @@ function tick() {
   phaseRemaining.value = Math.max(0, Math.ceil((phaseEndAt - now) / 1000))
 }
 
+function resetAudioState() {
+  audioMuted.value = false
+  engine?.setMuted(false)
+}
+
 function finish() {
   clearTimers()
   engine?.stop(1.6)
+  resetAudioState()
   stage.value = 'done'
   totalRemaining.value = 0
   const pool = ENDINGS.filter((m) => m !== ending.value)
   ending.value = pool[Math.floor(Math.random() * pool.length)]!
+  nextTick(() => doneMessageRef.value?.focus({ preventScroll: true }))
 }
 
-function backToIdle() {
+function backToIdle(early = false) {
   clearTimers()
   engine?.stop(0.6)
+  resetAudioState()
   stage.value = 'idle'
+  endedEarly.value = early
+  nextTick(() => startButtonRef.value?.focus({ preventScroll: true }))
 }
 
 function selectPace(id: PaceId) {
@@ -224,8 +246,27 @@ function selectSound(id: SoundChoice) {
 }
 
 function toggleAudioMuted() {
-  audioMuted.value = !audioMuted.value
-  engine?.setMuted(audioMuted.value)
+  if (isSilent.value) {
+    audioMuted.value = false
+    if (volume.value === 0) {
+      volume.value = 70
+      engine?.setVolume(0.7)
+    }
+    engine?.setMuted(false)
+    return
+  }
+  audioMuted.value = true
+  engine?.setMuted(true)
+}
+
+function onVolumeInput(event: Event) {
+  const next = Number((event.target as HTMLInputElement).value)
+  volume.value = next
+  engine?.setVolume(next / 100)
+  if (next > 0 && audioMuted.value) {
+    audioMuted.value = false
+    engine?.setMuted(false)
+  }
 }
 
 // ============================================================
@@ -240,6 +281,7 @@ const onMotionChange = (e: MediaQueryListEvent) => {
 onMounted(() => {
   engine = createAmbientEngine()
   audioSupported.value = engine.supported
+  engine.setVolume(volume.value / 100)
   motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
   reduceMotion.value = motionQuery.matches
   motionQuery.addEventListener('change', onMotionChange)
@@ -255,29 +297,30 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="rounded-3xl overflow-hidden border border-slate-800 shadow-xl shadow-slate-950/20">
-    <div class="relative flex flex-col items-center justify-center min-h-[460px] px-6 py-14 bg-gradient-to-b from-slate-900 via-slate-950 to-indigo-950 overflow-hidden">
+    <div class="relative flex flex-col items-center justify-center min-h-[420px] px-4 py-10 bg-gradient-to-b from-slate-900 via-slate-950 to-indigo-950 overflow-hidden sm:min-h-[460px] sm:px-6 sm:py-14">
       <!-- 氛围光斑（静态装饰） -->
       <div aria-hidden="true" class="pointer-events-none absolute -top-24 -left-20 w-80 h-80 rounded-full bg-sky-500/10 blur-3xl"></div>
       <div aria-hidden="true" class="pointer-events-none absolute -bottom-28 -right-16 w-96 h-96 rounded-full bg-indigo-500/10 blur-3xl"></div>
 
       <!-- 准备 -->
       <template v-if="stage === 'idle'">
-        <p class="text-[11px] tracking-[0.35em] text-slate-500 select-none">PAUSE</p>
+        <p aria-hidden="true" class="text-[11px] tracking-[0.35em] text-slate-500 select-none">PAUSE</p>
         <h2 class="mt-3 text-2xl font-semibold text-slate-100">停 {{ duration / 60 }} 分钟</h2>
         <p class="mt-2 max-w-sm text-center text-sm leading-relaxed text-slate-400">
           选一个时长，跟着圆环呼吸。没有分数，没有打卡，也不会输。
         </p>
 
         <div class="mt-8 w-full max-w-md">
-          <p class="mb-2 text-center text-xs text-slate-500">节奏</p>
-          <div class="flex justify-center gap-2">
+          <p id="pace-label" class="mb-2 text-center text-xs text-slate-500">节奏</p>
+          <div role="group" aria-labelledby="pace-label" class="flex justify-center gap-2">
             <button
               v-for="p in PACES"
               :key="p.id"
               type="button"
               @click="selectPace(p.id)"
+              :aria-pressed="paceId === p.id"
               :class="[
-                'whitespace-nowrap rounded-full border px-4 py-1.5 text-sm transition-colors',
+                'min-h-11 whitespace-nowrap rounded-full border px-4 py-2 text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300/60 sm:min-h-0 sm:py-1.5',
                 paceId === p.id
                   ? 'border-sky-400/60 bg-sky-400/10 text-sky-200'
                   : 'border-slate-700 text-slate-400 hover:border-slate-500 hover:text-slate-300',
@@ -287,16 +330,20 @@ onBeforeUnmount(() => {
             </button>
           </div>
           <p class="mt-2 text-center text-xs text-slate-500 tabular-nums">{{ pace.hint }}</p>
+          <p v-if="paceId !== 'calm'" class="mt-1 text-center text-[11px] text-slate-500">
+            屏息阶段如果难受，直接恢复自然呼吸。
+          </p>
 
-          <p class="mb-2 mt-6 text-center text-xs text-slate-500">时长</p>
-          <div class="flex justify-center gap-2">
+          <p id="duration-label" class="mb-2 mt-6 text-center text-xs text-slate-500">时长</p>
+          <div role="group" aria-labelledby="duration-label" class="flex justify-center gap-2">
             <button
               v-for="d in DURATIONS"
               :key="d"
               type="button"
               @click="selectDuration(d)"
+              :aria-pressed="duration === d"
               :class="[
-                'whitespace-nowrap rounded-full border px-4 py-1.5 text-sm transition-colors',
+                'min-h-11 whitespace-nowrap rounded-full border px-4 py-2 text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300/60 sm:min-h-0 sm:py-1.5',
                 duration === d
                   ? 'border-sky-400/60 bg-sky-400/10 text-sky-200'
                   : 'border-slate-700 text-slate-400 hover:border-slate-500 hover:text-slate-300',
@@ -307,15 +354,16 @@ onBeforeUnmount(() => {
           </div>
 
           <template v-if="audioSupported">
-            <p class="mb-2 mt-6 text-center text-xs text-slate-500">环境音（可选）</p>
-            <div class="flex flex-wrap justify-center gap-2">
+            <p id="sound-label" class="mb-2 mt-6 text-center text-xs text-slate-500">环境音（可选）</p>
+            <div role="group" aria-labelledby="sound-label" class="flex flex-wrap justify-center gap-2">
               <button
                 v-for="s in SOUNDS"
                 :key="s.id"
                 type="button"
                 @click="selectSound(s.id)"
+                :aria-pressed="soundId === s.id"
                 :class="[
-                  'whitespace-nowrap rounded-full border px-3.5 py-1.5 text-xs transition-colors',
+                  'min-h-11 whitespace-nowrap rounded-full border px-4 py-2.5 text-xs transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300/60 sm:min-h-0 sm:px-3.5 sm:py-1.5',
                   soundId === s.id
                     ? 'border-sky-400/60 bg-sky-400/10 text-sky-200'
                     : 'border-slate-700 text-slate-400 hover:border-slate-500 hover:text-slate-300',
@@ -324,17 +372,42 @@ onBeforeUnmount(() => {
                 {{ s.name }}
               </button>
             </div>
-            <p class="mt-2 text-center text-[11px] text-slate-500">浏览器实时合成，不加载音频文件</p>
+            <div class="mx-auto mt-4 w-full max-w-xs">
+              <div class="flex items-center justify-between text-[11px] text-slate-500">
+                <label for="volume-range">音量</label>
+                <span class="tabular-nums">{{ volume }}%</span>
+              </div>
+              <input
+                id="volume-range"
+                type="range"
+                min="0"
+                max="100"
+                step="5"
+                :value="volume"
+                @input="onVolumeInput"
+                aria-describedby="audio-hint"
+                class="mt-1 h-11 w-full accent-sky-400"
+              />
+            </div>
+            <p id="audio-hint" class="mt-1 text-center text-[11px] text-slate-500">
+              浏览器实时合成，不加载音频文件；默认偏轻，可自行调整。
+            </p>
           </template>
         </div>
 
         <button
+          ref="startButtonRef"
           type="button"
           @click="start"
-          class="mt-8 rounded-full bg-sky-400/90 px-8 py-2.5 text-sm font-medium text-slate-900 transition-colors hover:bg-sky-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300/60"
+          :aria-describedby="endedEarly ? 'early-end-note' : undefined"
+          class="mt-8 min-h-11 rounded-full bg-sky-400/90 px-8 py-2.5 text-sm font-medium text-slate-900 transition-colors hover:bg-sky-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300/60"
         >
           开始
         </button>
+
+        <p v-if="endedEarly" id="early-end-note" class="mt-3 text-[11px] text-slate-500">
+          已提前结束，随时可以再来。
+        </p>
 
         <p v-if="reduceMotion" class="mt-4 text-[11px] text-slate-500">
           已按系统设置减少动效，将以文字引导呼吸。
@@ -343,53 +416,65 @@ onBeforeUnmount(() => {
 
       <!-- 进行中 -->
       <template v-else-if="stage === 'running'">
-        <div class="relative flex h-72 w-72 items-center justify-center">
-          <div aria-hidden="true" class="absolute h-64 w-64 rounded-full bg-sky-400/10 blur-2xl"></div>
+        <h3 ref="runningHeadingRef" tabindex="-1" class="sr-only">呼吸练习进行中</h3>
+        <p class="sr-only" role="status" aria-live="polite" aria-atomic="true">
+          {{ phase.label }} {{ phase.seconds }} 秒
+        </p>
+        <div class="relative flex h-56 w-56 items-center justify-center sm:h-72 sm:w-72">
+          <div aria-hidden="true" class="absolute h-48 w-48 rounded-full bg-sky-400/10 blur-2xl sm:h-64 sm:w-64"></div>
           <div
-            class="flex h-56 w-56 flex-col items-center justify-center rounded-full bg-gradient-to-br from-sky-300 via-sky-400 to-indigo-400 will-change-transform"
+            class="flex h-44 w-44 flex-col items-center justify-center rounded-full bg-gradient-to-br from-sky-300 via-sky-400 to-indigo-400 will-change-transform sm:h-56 sm:w-56"
             :style="ringStyle"
           >
-            <span class="text-xl font-medium text-slate-900/90" aria-live="polite">{{ phase.label }}</span>
+            <span class="text-xl font-medium text-slate-900/90">{{ phase.label }}</span>
             <span class="mt-1 text-sm tabular-nums text-slate-900/60">{{ phaseRemaining }} 秒</span>
           </div>
         </div>
 
-        <p class="mt-8 text-sm tabular-nums text-slate-400">还剩 {{ formatClock(totalRemaining) }}</p>
+        <p class="mt-8 text-sm tabular-nums text-slate-400">
+          <span class="sr-only">剩余时间 </span>还剩 {{ formatClock(totalRemaining) }}
+        </p>
         <button
           v-if="audioSupported && soundId !== 'none'"
           type="button"
           @click="toggleAudioMuted"
-          :aria-pressed="audioMuted"
-          class="mt-3 text-[11px] text-slate-500 underline underline-offset-4 transition-colors hover:text-slate-400"
+          :aria-pressed="isSilent"
+          class="mt-3 inline-flex min-h-11 items-center justify-center px-2 text-[11px] text-slate-500 underline underline-offset-4 transition-colors hover:text-slate-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300/60"
         >
-          {{ audioMuted ? '环境音已静音 · 点击恢复' : `环境音 · ${soundName} · 点击静音` }}
+          {{ audioStatusLabel }}
         </button>
         <button
           type="button"
-          @click="backToIdle"
-          class="mt-5 rounded-full border border-slate-700 px-5 py-1.5 text-xs text-slate-400 transition-colors hover:border-slate-500 hover:text-slate-300"
+          @click="backToIdle(true)"
+          class="mt-5 inline-flex min-h-11 items-center justify-center rounded-full border border-slate-700 px-5 py-2 text-xs text-slate-400 transition-colors hover:border-slate-500 hover:text-slate-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300/60"
         >
-          结束
+          提前结束
         </button>
         <p v-if="reduceMotion" class="mt-4 text-[11px] text-slate-500">已按系统设置减少动效</p>
       </template>
 
       <!-- 结束 -->
       <template v-else>
-        <p class="text-[11px] tracking-[0.35em] text-slate-500 select-none">DONE</p>
-        <p class="mt-5 max-w-md text-center text-lg leading-relaxed text-slate-200">{{ ending }}</p>
+        <p aria-hidden="true" class="text-[11px] tracking-[0.35em] text-slate-500 select-none">DONE</p>
+        <p
+          ref="doneMessageRef"
+          tabindex="-1"
+          class="mt-5 max-w-md text-center text-lg leading-relaxed text-slate-200 focus:outline-none"
+        >
+          {{ ending }}
+        </p>
         <p class="mt-2 text-xs text-slate-500">{{ durationLabel }}的暂停，完成了。</p>
         <button
           type="button"
           @click="start"
-          class="mt-8 rounded-full bg-sky-400/90 px-7 py-2 text-sm font-medium text-slate-900 transition-colors hover:bg-sky-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300/60"
+          class="mt-8 min-h-11 rounded-full bg-sky-400/90 px-7 py-2 text-sm font-medium text-slate-900 transition-colors hover:bg-sky-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300/60"
         >
           再来一次
         </button>
         <button
           type="button"
-          @click="backToIdle"
-          class="mt-3 text-xs text-slate-500 underline underline-offset-4 transition-colors hover:text-slate-400"
+          @click="backToIdle(false)"
+          class="mt-3 inline-flex min-h-11 items-center justify-center px-2 text-xs text-slate-500 underline underline-offset-4 transition-colors hover:text-slate-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300/60"
         >
           调整节奏或时长
         </button>

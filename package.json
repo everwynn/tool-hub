@@ -10,6 +10,7 @@
     "predev": "node scripts/generate-share-map.js",
     "dev": "astro dev",
     "build": "npm run prebuild && astro build",
+    "postbuild": "node scripts/verify-build.js",
     "preview": "astro preview",
     "astro": "astro"
   },
