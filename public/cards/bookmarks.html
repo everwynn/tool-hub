@@ -8,6 +8,8 @@
 <meta name="description" content="浏览器书签 HTML 多文件合并、按网址去重、搜索与粗略死链检测，导出标准 HTML 可在任意浏览器导入，单文件离线可用">
 <style>
   *, *::before, *::after { box-sizing: border-box; }
+  /* 避免 display 样式覆盖 hidden 属性 */
+  [hidden] { display: none !important; }
   :root {
     color-scheme: light dark;
     --bg: #f1f5f9;
@@ -71,6 +73,8 @@
   }
   .ghost:hover { color: var(--accent); border-color: var(--accent); }
   .ghost.armed { color: var(--danger); border-color: var(--danger); }
+  .ghost:disabled { opacity: .45; cursor: default; }
+  .ghost:disabled:hover { color: var(--muted); border-color: var(--border); }
   .btn {
     width: 100%; height: 42px;
     border: 1px solid var(--border); border-radius: 12px;
@@ -106,6 +110,35 @@
     margin-bottom: 8px;
   }
   .search:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
+  /* 文件夹导航与分页 */
+  .crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin: 0 0 8px; }
+  .crumb {
+    padding: 3px 6px; border: 0; border-radius: 6px;
+    background: none; color: var(--accent);
+    font-family: inherit; font-size: 12px; cursor: pointer;
+  }
+  .crumb:hover { background: var(--accent-soft); }
+  .crumb.current { color: var(--text); font-weight: 600; cursor: default; }
+  .crumb.current:hover { background: none; }
+  .crumb-sep { color: var(--muted); font-size: 11px; }
+  .folders {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+    gap: 6px; margin-bottom: 8px;
+  }
+  .folder-card {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    padding: 8px 10px;
+    border: 1px solid var(--border); border-radius: 10px;
+    background: var(--surface-2); color: var(--text);
+    font-family: inherit; font-size: 12px; text-align: left; cursor: pointer;
+  }
+  .folder-card:hover { border-color: var(--accent); }
+  .folder-card:hover .fc-count { color: var(--accent); }
+  .fc-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fc-count { flex: none; font-size: 11px; color: var(--muted); }
+  .view-info { margin: 0 0 8px; font-size: 12px; color: var(--muted); line-height: 1.6; }
+  .pager { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 8px; }
+  .page-info { font-size: 12px; color: var(--muted); }
   .bk-row {
     display: flex; align-items: flex-start; gap: 8px;
     padding: 8px 10px; margin-bottom: 6px;
@@ -181,9 +214,16 @@
     </div>
     <p class="stats" id="stats">共 0 条</p>
     <input class="search" id="searchInput" type="search" placeholder="搜索标题、网址或文件夹" aria-label="搜索书签">
+    <nav class="crumbs" id="crumbs" aria-label="文件夹路径"></nav>
+    <div class="folders" id="folders"></div>
+    <p class="view-info" id="viewInfo"></p>
     <div id="list"></div>
+    <nav class="pager" id="pager" aria-label="分页" hidden>
+      <button class="ghost" id="prevBtn" type="button">上一页</button>
+      <span class="page-info" id="pageInfo"></span>
+      <button class="ghost" id="nextBtn" type="button">下一页</button>
+    </nav>
     <p class="empty-tip" id="emptyTip">还没有书签。从浏览器导出书签 HTML 后拖进来，支持多个文件合并。</p>
-    <p class="note" id="moreTip" hidden></p>
   </section>
 
   <section class="panel" aria-label="死链检测">
@@ -202,7 +242,7 @@
 
   var STORE_KEY = 'html-card.bookmarks.items.v1';
   var MAX_ITEMS = 5000;
-  var MAX_RENDER = 800;
+  var PAGE_SIZE = 50;
   var CHECK_TIMEOUT = 8000;
   var CHECK_CONCURRENCY = 3;
   var MAX_TITLE = 200;
@@ -214,9 +254,15 @@
   var importMsg = document.getElementById('importMsg');
   var statsEl = document.getElementById('stats');
   var searchInput = document.getElementById('searchInput');
+  var crumbsEl = document.getElementById('crumbs');
+  var foldersEl = document.getElementById('folders');
+  var viewInfoEl = document.getElementById('viewInfo');
   var listEl = document.getElementById('list');
+  var pagerEl = document.getElementById('pager');
+  var prevBtn = document.getElementById('prevBtn');
+  var nextBtn = document.getElementById('nextBtn');
+  var pageInfo = document.getElementById('pageInfo');
   var emptyTip = document.getElementById('emptyTip');
-  var moreTip = document.getElementById('moreTip');
   var exportBtn = document.getElementById('exportBtn');
   var clearBtn = document.getElementById('clearBtn');
   var checkBtn = document.getElementById('checkBtn');
@@ -226,6 +272,7 @@
   var hintTimer = null;
 
   var items = loadItems();
+  var view = { mode: 'folder', path: [], page: 1 };
   var checkResults = Object.create(null);
   var checking = false;
   var cancelRequested = false;
@@ -428,6 +475,10 @@
     });
     if (added) {
       persistItems();
+      // 导入后回到根目录，方便查看新导入的文件夹结构
+      view.path = [];
+      view.page = 1;
+      searchInput.value = '';
       renderList();
     }
     var parts = ['导入 ' + fileCount + ' 个文件'];
@@ -446,11 +497,120 @@
     return searchInput.value.trim().toLowerCase();
   }
 
-  function filteredItems() {
+  function filteredAllItems() {
     var q = currentQuery();
     if (!q) return items;
     return items.filter(function (it) {
       return (it.title + '\n' + it.url + '\n' + it.folder.join('/')).toLowerCase().indexOf(q) !== -1;
+    });
+  }
+
+  /* ---------- 文件夹树与导航 ---------- */
+
+  function buildTree() {
+    var root = { name: '', children: Object.create(null), childOrder: [], ownItems: [], total: 0 };
+    items.forEach(function (it) {
+      var node = root;
+      node.total++;
+      it.folder.forEach(function (name) {
+        if (!node.children[name]) {
+          node.children[name] = { name: name, children: Object.create(null), childOrder: [], ownItems: [], total: 0 };
+          node.childOrder.push(name);
+        }
+        node = node.children[name];
+        node.total++;
+      });
+      node.ownItems.push(it);
+    });
+    return root;
+  }
+
+  // 按当前 path 定位节点；路径失效（如删除后文件夹消失）时回退到最近存在的层级
+  // path 为 [null] 时代表根目录下的「未分类」（无文件夹的书签）
+  function resolveView(tree) {
+    if (view.path.length === 1 && view.path[0] === null) {
+      if (tree.ownItems.length) {
+        return {
+          node: { name: null, children: Object.create(null), childOrder: [], ownItems: tree.ownItems, total: tree.ownItems.length },
+          path: [null]
+        };
+      }
+      view.path = [];
+    }
+    var node = tree;
+    var valid = [];
+    for (var i = 0; i < view.path.length; i++) {
+      var next = node.children[view.path[i]];
+      if (!next) break;
+      node = next;
+      valid.push(view.path[i]);
+    }
+    return { node: node, path: valid };
+  }
+
+  function enterFolder(pathArr) {
+    view.mode = 'folder';
+    view.path = pathArr.slice();
+    view.page = 1;
+    searchInput.value = '';
+    renderList();
+  }
+
+  function renderCrumbs(path) {
+    crumbsEl.replaceChildren();
+    function addCrumb(label, target, isCurrent) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'crumb' + (isCurrent ? ' current' : '');
+      btn.textContent = label;
+      if (!isCurrent) {
+        btn.addEventListener('click', function () { enterFolder(target); });
+      }
+      crumbsEl.appendChild(btn);
+    }
+    addCrumb('全部文件夹', [], path.length === 0);
+    for (var i = 0; i < path.length; i++) {
+      var sep = document.createElement('span');
+      sep.className = 'crumb-sep';
+      sep.textContent = '/';
+      crumbsEl.appendChild(sep);
+      addCrumb(path[i] === null ? '未分类' : path[i], path.slice(0, i + 1), i === path.length - 1);
+    }
+  }
+
+  function renderFolders(node, atRoot) {
+    foldersEl.replaceChildren();
+    var entries = [];
+    node.childOrder.forEach(function (name) {
+      entries.push({ name: name, total: node.children[name].total, path: view.path.concat(name) });
+    });
+    if (atRoot && node.ownItems.length) {
+      entries.push({ name: '未分类', total: node.ownItems.length, path: [null] });
+    }
+    if (!entries.length) {
+      foldersEl.hidden = true;
+      return;
+    }
+    entries.sort(function (a, b) {
+      return b.total - a.total || a.name.localeCompare(b.name, 'zh-CN', { numeric: true });
+    });
+    foldersEl.hidden = false;
+    entries.forEach(function (entry) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'folder-card';
+      btn.setAttribute('aria-label', '进入文件夹 ' + entry.name + '，共 ' + entry.total + ' 条');
+      var name = document.createElement('span');
+      name.className = 'fc-name';
+      name.textContent = entry.name;
+      name.title = entry.name;
+      var count = document.createElement('span');
+      count.className = 'fc-count';
+      count.textContent = entry.total + ' 条';
+      btn.appendChild(name);
+      btn.appendChild(count);
+      btn.addEventListener('click', function () { enterFolder(entry.path); });
+      foldersEl.appendChild(btn);
     });
   }
 
@@ -506,10 +666,12 @@
     }
 
     if (it.folder.length) {
-      var folder = document.createElement('span');
+      var folder = document.createElement('button');
+      folder.type = 'button';
       folder.className = 'bk-folder';
       folder.textContent = it.folder.join(' / ');
-      folder.title = it.folder.join(' / ');
+      folder.title = '进入文件夹 ' + it.folder.join(' / ');
+      folder.addEventListener('click', function () { enterFolder(it.folder.slice()); });
       side.appendChild(folder);
     }
 
@@ -530,32 +692,82 @@
   }
 
   function renderStats(matched) {
+    // 每个层级都算一个文件夹（书签栏/技术/前端 计 3 个），与文件夹浏览一致
     var folderCount = 0;
     var seenFolders = Object.create(null);
     items.forEach(function (it) {
-      var key = it.folder.join('/');
-      if (key && !seenFolders[key]) {
-        seenFolders[key] = true;
-        folderCount++;
-      }
+      var key = '';
+      it.folder.forEach(function (name) {
+        key = key ? key + '/' + name : name;
+        if (!seenFolders[key]) {
+          seenFolders[key] = true;
+          folderCount++;
+        }
+      });
     });
     statsEl.textContent = currentQuery()
       ? '匹配 ' + matched + ' / ' + items.length + ' 条'
       : '共 ' + items.length + ' 条 · 文件夹 ' + folderCount + ' 个';
   }
 
-  function renderList() {
-    var list = filteredItems();
-    var shown = list.slice(0, MAX_RENDER);
-    var frag = document.createDocumentFragment();
-    shown.forEach(function (it) { frag.appendChild(buildRow(it)); });
-    listEl.replaceChildren(frag);
-    emptyTip.hidden = items.length > 0;
-    moreTip.hidden = list.length <= MAX_RENDER;
-    if (list.length > MAX_RENDER) {
-      moreTip.textContent = '匹配 ' + list.length + ' 条，仅显示前 ' + MAX_RENDER + ' 条，可用搜索定位。';
+  function renderViewInfo(node, resolvedPath) {
+    var text = '';
+    if (!currentQuery()) {
+      if (resolvedPath.length === 1 && resolvedPath[0] === null) {
+        text = '导入时不在任何文件夹里的书签，共 ' + node.ownItems.length + ' 条';
+      } else if (resolvedPath.length) {
+        text = '本层 ' + node.ownItems.length + ' 条';
+        if (node.total > node.ownItems.length) text += ' · 含子文件夹共 ' + node.total + ' 条';
+      }
     }
+    viewInfoEl.textContent = text;
+    viewInfoEl.hidden = !text;
+  }
+
+  function renderPager(total, pageCount) {
+    pagerEl.hidden = total <= PAGE_SIZE;
+    if (pagerEl.hidden) return;
+    prevBtn.disabled = view.page <= 1;
+    nextBtn.disabled = view.page >= pageCount;
+    pageInfo.textContent = '第 ' + view.page + ' / ' + pageCount + ' 页 · 共 ' + total + ' 条';
+  }
+
+  function renderList() {
+    var tree = buildTree();
+    var resolved = resolveView(tree);
+    view.path = resolved.path.slice();
+    var q = currentQuery();
+    var list;
+    if (q) {
+      // 搜索模式：全库匹配，隐藏文件夹导航
+      view.mode = 'search';
+      list = filteredAllItems();
+      crumbsEl.hidden = true;
+      foldersEl.hidden = true;
+    } else {
+      view.mode = 'folder';
+      list = resolved.node.ownItems;
+      crumbsEl.hidden = false;
+      renderCrumbs(resolved.path);
+      renderFolders(resolved.node, resolved.path.length === 0);
+    }
+    var pageCount = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
+    if (view.page > pageCount) view.page = pageCount;
+    if (view.page < 1) view.page = 1;
+    var start = (view.page - 1) * PAGE_SIZE;
+    var frag = document.createDocumentFragment();
+    list.slice(start, start + PAGE_SIZE).forEach(function (it) { frag.appendChild(buildRow(it)); });
+    listEl.replaceChildren(frag);
+    renderViewInfo(resolved.node, resolved.path);
+    renderPager(list.length, pageCount);
+    emptyTip.hidden = items.length > 0;
     renderStats(list.length);
+  }
+
+  // 翻页后回到列表顶部，避免停在下一页的中间位置
+  function scrollToListTop() {
+    var top = listEl.getBoundingClientRect().top + window.scrollY - 12;
+    window.scrollTo(0, Math.max(top, 0));
   }
 
   function updateRowStatus(id) {
@@ -807,7 +1019,22 @@
   });
   searchInput.addEventListener('input', function () {
     window.clearTimeout(searchTimer);
-    searchTimer = window.setTimeout(renderList, 150);
+    searchTimer = window.setTimeout(function () {
+      view.page = 1;
+      renderList();
+    }, 150);
+  });
+  prevBtn.addEventListener('click', function () {
+    if (view.page <= 1) return;
+    view.page--;
+    renderList();
+    scrollToListTop();
+  });
+  nextBtn.addEventListener('click', function () {
+    if (nextBtn.disabled) return;
+    view.page++;
+    renderList();
+    scrollToListTop();
   });
   exportBtn.addEventListener('click', exportHtml);
   clearBtn.addEventListener('click', onClearClick);
