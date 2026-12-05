@@ -1,0 +1,712 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>秒表计时 · HTML 卡片</title>
+<meta name="description" content="带记录管理的秒表：计时、暂停继续、计次，记录可改名并导出导入，单文件离线可用">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  :root {
+    color-scheme: light dark;
+    --bg: #f1f5f9;
+    --surface: #ffffff;
+    --surface-2: #f8fafc;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --muted: #64748b;
+    --accent: #059669;
+    --accent-soft: rgba(16, 185, 129, .12);
+    --on-accent: #ffffff;
+    --danger: #dc2626;
+    --shadow: 0 1px 2px rgba(15, 23, 42, .05), 0 10px 28px -18px rgba(15, 23, 42, .28);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #020617;
+      --surface: #0f172a;
+      --surface-2: #131f36;
+      --border: #1e293b;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #34d399;
+      --accent-soft: rgba(52, 211, 153, .14);
+      --on-accent: #052e16;
+      --danger: #f87171;
+      --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 14px 34px -20px rgba(0, 0, 0, .9);
+    }
+  }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .app { max-width: 560px; margin: 0 auto; padding: 20px 16px 40px; }
+  .head { margin-bottom: 14px; }
+  .head h1 { margin: 0; font-size: 19px; letter-spacing: .01em; }
+  .head p { margin: 5px 0 0; font-size: 12px; color: var(--muted); }
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    box-shadow: var(--shadow);
+    padding: 14px;
+    margin-bottom: 12px;
+  }
+  h2 { margin: 0 0 10px; font-size: 14px; font-weight: 600; }
+  /* 计时器 */
+  .display {
+    margin: 6px 0 2px;
+    text-align: center;
+    font-size: clamp(34px, 11vw, 52px);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: .02em;
+    line-height: 1.1;
+    color: var(--text);
+  }
+  .timer.running .display { color: var(--accent); }
+  .status { margin: 0 0 14px; text-align: center; font-size: 12px; color: var(--muted); min-height: 16px; }
+  .controls { display: flex; gap: 10px; }
+  .btn {
+    flex: 1; height: 46px;
+    border: 1px solid var(--border); border-radius: 12px;
+    background: var(--surface-2); color: var(--text);
+    font-family: inherit; font-size: 15px; font-weight: 600;
+    cursor: pointer;
+  }
+  .btn:active:not(:disabled) { transform: scale(.985); }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .btn.danger:not(:disabled) { color: var(--danger); }
+  .btn.danger.armed { background: var(--danger); border-color: var(--danger); color: #ffffff; }
+  /* 本段计次 */
+  .lap-row {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+    padding: 7px 10px; border-radius: 8px;
+    background: var(--surface-2);
+    font-size: 13px; font-variant-numeric: tabular-nums;
+  }
+  .lap-row .lap-name { color: var(--muted); font-size: 12px; flex: none; }
+  .lap-row b { font-weight: 600; }
+  #lapList { display: grid; gap: 6px; }
+  /* 记录列表 */
+  .panel-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .panel-actions { display: flex; gap: 6px; }
+  .ghost {
+    height: 30px; padding: 0 10px;
+    border: 1px solid var(--border); border-radius: 8px;
+    background: transparent; color: var(--muted);
+    font-family: inherit; font-size: 12px; cursor: pointer;
+  }
+  .ghost:hover { color: var(--accent); border-color: var(--accent); }
+  .ghost.armed { color: var(--danger); border-color: var(--danger); }
+  .rec {
+    border: 1px solid var(--border); border-radius: 12px;
+    padding: 10px 12px; margin-bottom: 8px;
+  }
+  .rec-top { display: flex; align-items: center; gap: 8px; }
+  .rec-name {
+    flex: 1; min-width: 0; height: 32px; padding: 0 8px;
+    border: 1px solid transparent; border-radius: 7px;
+    background: transparent; color: var(--text);
+    font-family: inherit; font-size: 14px; font-weight: 600;
+  }
+  .rec-name:hover { border-color: var(--border); }
+  .rec-name:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; background: var(--surface-2); }
+  .rec-del {
+    width: 30px; height: 30px; flex: none;
+    border: 1px solid var(--border); border-radius: 8px;
+    background: transparent; color: var(--muted);
+    font-family: inherit; font-size: 16px; line-height: 1;
+    cursor: pointer;
+  }
+  .rec-del:hover { color: var(--danger); border-color: var(--danger); }
+  .rec-meta { margin-top: 2px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .rec-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 6px; }
+  .rec-dur { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--accent); }
+  .lap-toggle {
+    height: 26px; padding: 0 8px;
+    border: 1px solid var(--border); border-radius: 7px;
+    background: transparent; color: var(--muted);
+    font-family: inherit; font-size: 12px; cursor: pointer;
+  }
+  .lap-toggle:hover { color: var(--accent); border-color: var(--accent); }
+  .rec-laps { margin-top: 8px; display: grid; gap: 4px; }
+  .rec-laps .lap-row { padding: 5px 8px; font-size: 12px; }
+  .empty-tip { margin: 4px 0 0; text-align: center; font-size: 12px; line-height: 1.6; color: var(--muted); }
+  .hint { margin: 14px 0 0; text-align: center; font-size: 12px; line-height: 1.6; color: var(--muted); }
+</style>
+</head>
+<body>
+<main class="app">
+  <header class="head">
+    <h1>秒表计时</h1>
+    <p>计时记录保存在这台设备的浏览器里 · 可导出备份</p>
+  </header>
+
+  <section class="panel timer" id="timerPanel" aria-label="秒表">
+    <div class="display" id="display">00:00:00.00</div>
+    <p class="status" id="status">就绪</p>
+    <div class="controls">
+      <button class="btn primary" id="startBtn" type="button">开始</button>
+      <button class="btn" id="lapBtn" type="button" disabled>计次</button>
+      <button class="btn danger" id="stopBtn" type="button" disabled>停止</button>
+    </div>
+  </section>
+
+  <section class="panel" id="lapPanel" aria-label="本段计次" hidden>
+    <h2>本段计次</h2>
+    <div id="lapList"></div>
+  </section>
+
+  <section class="panel" aria-label="计时记录">
+    <div class="panel-head">
+      <h2>记录</h2>
+      <div class="panel-actions">
+        <button class="ghost" id="exportBtn" type="button">导出</button>
+        <button class="ghost" id="importBtn" type="button">导入</button>
+        <button class="ghost" id="clearBtn" type="button">清空</button>
+      </div>
+    </div>
+    <input type="file" id="importFile" accept=".json,application/json" hidden>
+    <div id="records"></div>
+    <p class="empty-tip" id="emptyTip">还没有记录。开始计时，停止后自动保存一条。</p>
+  </section>
+
+  <p class="hint" id="hint">计时中刷新页面不会丢失，会从原时刻继续。<br>单文件页面，可下载到本地离线使用。</p>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  var RECORDS_KEY = 'html-card.stopwatch.records.v1';
+  var RUN_KEY = 'html-card.stopwatch.running.v1';
+  var MAX_NAME = 30;
+  var MIN_SAVE_MS = 3000;
+
+  var timerPanel = document.getElementById('timerPanel');
+  var displayEl = document.getElementById('display');
+  var statusEl = document.getElementById('status');
+  var startBtn = document.getElementById('startBtn');
+  var lapBtn = document.getElementById('lapBtn');
+  var stopBtn = document.getElementById('stopBtn');
+  var lapPanel = document.getElementById('lapPanel');
+  var lapListEl = document.getElementById('lapList');
+  var recordsEl = document.getElementById('records');
+  var emptyTip = document.getElementById('emptyTip');
+  var exportBtn = document.getElementById('exportBtn');
+  var importBtn = document.getElementById('importBtn');
+  var clearBtn = document.getElementById('clearBtn');
+  var importFile = document.getElementById('importFile');
+  var hintEl = document.getElementById('hint');
+  var hintHTML = hintEl.innerHTML;
+  var hintTimer = null;
+
+  // 运行状态：wallStart 本轮墙钟开始时刻；startedAt>0 表示运行中；
+  // 暂停时 startedAt=0，用 accumulated 保存净累计毫秒
+  var state = { wallStart: 0, startedAt: 0, accumulated: 0, paused: false, laps: [] };
+  var records = loadRecords();
+  var ticker = null;
+  var stopArmed = false;
+  var stopArmTimer = null;
+  var clearArmed = false;
+  var clearArmTimer = null;
+  var currentLapEl = null;
+
+  function pad2(n) { return String(n).padStart(2, '0'); }
+
+  function formatDuration(ms) {
+    if (!Number.isFinite(ms) || ms < 0) ms = 0;
+    var totalCs = Math.floor(ms / 10);
+    var cs = totalCs % 100;
+    var totalS = Math.floor(totalCs / 100);
+    var s = totalS % 60;
+    var totalM = Math.floor(totalS / 60);
+    var m = totalM % 60;
+    var h = Math.floor(totalM / 60);
+    return pad2(h) + ':' + pad2(m) + ':' + pad2(s) + '.' + pad2(cs);
+  }
+
+  function formatWall(ms) {
+    var d = new Date(ms);
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' +
+      pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds());
+  }
+
+  function formatWallTime(ms) {
+    var d = new Date(ms);
+    return pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds());
+  }
+
+  function genId() {
+    return Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  }
+
+  function elapsedMs() {
+    if (state.startedAt > 0) return state.accumulated + (Date.now() - state.startedAt);
+    return state.accumulated;
+  }
+
+  function isRunning() { return state.startedAt > 0; }
+  function isPaused() { return !isRunning() && state.accumulated > 0; }
+
+  function showHint(msg) {
+    hintEl.textContent = msg;
+    window.clearTimeout(hintTimer);
+    hintTimer = window.setTimeout(function () { hintEl.innerHTML = hintHTML; }, 3200);
+  }
+
+  function loadRecords() {
+    try {
+      var raw = JSON.parse(localStorage.getItem(RECORDS_KEY) || '[]');
+      if (Array.isArray(raw)) {
+        return raw.map(sanitizeRecord).filter(Boolean);
+      }
+    } catch (e) { /* 忽略损坏数据 */ }
+    return [];
+  }
+
+  function persistRecords() {
+    try { localStorage.setItem(RECORDS_KEY, JSON.stringify(records)); } catch (e) { /* 忽略写入失败 */ }
+  }
+
+  function loadRunning() {
+    try {
+      var raw = JSON.parse(localStorage.getItem(RUN_KEY) || 'null');
+      if (raw && typeof raw === 'object' && (raw.startedAt > 0 || (raw.paused && raw.accumulated > 0))) {
+        return {
+          wallStart: Number(raw.wallStart) || raw.startedAt || Date.now(),
+          startedAt: Number(raw.startedAt) || 0,
+          accumulated: Number(raw.accumulated) || 0,
+          paused: !!raw.paused,
+          laps: Array.isArray(raw.laps) ? raw.laps
+            .map(function (lap) { return lap && Number(lap.at); })
+            .filter(function (at) { return Number.isFinite(at) && at >= 0; })
+            .map(function (at) { return { at: at }; }) : []
+        };
+      }
+    } catch (e) { /* 忽略损坏数据 */ }
+    return null;
+  }
+
+  function persistRunning() {
+    try {
+      if (state.startedAt > 0 || state.paused) {
+        localStorage.setItem(RUN_KEY, JSON.stringify(state));
+      } else {
+        localStorage.removeItem(RUN_KEY);
+      }
+    } catch (e) { /* 忽略写入失败 */ }
+  }
+
+  function sanitizeRecord(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    var startAt = Number(raw.startAt);
+    var endAt = Number(raw.endAt);
+    var durationMs = Number(raw.durationMs);
+    if (!Number.isFinite(startAt) || !Number.isFinite(endAt) || !Number.isFinite(durationMs) || durationMs < 0) return null;
+    var laps = Array.isArray(raw.laps) ? raw.laps
+      .map(function (lap) { return lap && Number(lap.at); })
+      .filter(function (at) { return Number.isFinite(at) && at >= 0; })
+      .map(function (at) { return { at: at }; }) : [];
+    return {
+      id: typeof raw.id === 'string' && raw.id ? raw.id : genId(),
+      name: typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim().slice(0, MAX_NAME) : '未命名记录',
+      startAt: startAt,
+      endAt: endAt,
+      durationMs: durationMs,
+      laps: laps
+    };
+  }
+
+  function startTicker() {
+    if (ticker) return;
+    ticker = window.setInterval(updateDisplay, 31);
+  }
+
+  function stopTicker() {
+    if (!ticker) return;
+    window.clearInterval(ticker);
+    ticker = null;
+  }
+
+  function updateDisplay() {
+    displayEl.textContent = formatDuration(elapsedMs());
+    // 计次面板可见时，同步刷新「当前段」
+    if (currentLapEl && !lapPanel.hidden && isRunning()) {
+      var total = state.laps.length;
+      var prev = total ? state.laps[total - 1].at : 0;
+      currentLapEl.textContent = formatDuration(Math.max(0, elapsedMs() - prev));
+    }
+  }
+
+  function resetStopConfirm() {
+    if (!stopArmed) return;
+    stopArmed = false;
+    window.clearTimeout(stopArmTimer);
+    stopBtn.textContent = '停止';
+    stopBtn.classList.remove('armed');
+  }
+
+  function resetClearConfirm() {
+    if (!clearArmed) return;
+    clearArmed = false;
+    window.clearTimeout(clearArmTimer);
+    clearBtn.textContent = '清空';
+    clearBtn.classList.remove('armed');
+  }
+
+  function updateUI() {
+    var running = isRunning();
+    var paused = isPaused();
+    startBtn.textContent = running ? '暂停' : (paused ? '继续' : '开始');
+    lapBtn.disabled = !running;
+    stopBtn.disabled = !(running || paused);
+    timerPanel.classList.toggle('running', running);
+    statusEl.textContent = running ? '计时中' : (paused ? '已暂停' : '就绪');
+    lapPanel.hidden = !(state.laps.length > 0 && (running || paused));
+    if (running || paused) renderLaps();
+    else currentLapEl = null;
+  }
+
+  function renderLaps() {
+    var frag = document.createDocumentFragment();
+    var total = state.laps.length;
+    state.laps.forEach(function (lap, index) {
+      var prev = index === 0 ? 0 : state.laps[index - 1].at;
+      var seg = Math.max(0, lap.at - prev);
+      var row = document.createElement('div');
+      row.className = 'lap-row';
+      var name = document.createElement('span');
+      name.className = 'lap-name';
+      name.textContent = '第 ' + (index + 1) + ' 段';
+      var val = document.createElement('b');
+      val.textContent = formatDuration(seg) + '　累计 ' + formatDuration(lap.at);
+      row.appendChild(name);
+      row.appendChild(val);
+      frag.appendChild(row);
+    });
+    var current = document.createElement('div');
+    current.className = 'lap-row';
+    var curName = document.createElement('span');
+    curName.className = 'lap-name';
+    curName.textContent = '当前段';
+    var curVal = document.createElement('b');
+    curVal.textContent = formatDuration(Math.max(0, elapsedMs() - (total ? state.laps[total - 1].at : 0)));
+    current.appendChild(curName);
+    current.appendChild(curVal);
+    currentLapEl = curVal;
+    lapListEl.replaceChildren();
+    lapListEl.appendChild(frag);
+    lapListEl.appendChild(current);
+  }
+
+  function start() {
+    resetStopConfirm();
+    if (!isRunning()) {
+      if (!state.paused) {
+        // 全新一轮
+        state = { wallStart: Date.now(), startedAt: Date.now(), accumulated: 0, paused: false, laps: [] };
+      } else {
+        state.startedAt = Date.now();
+        state.paused = false;
+      }
+      persistRunning();
+      startTicker();
+    }
+    updateUI();
+    updateDisplay();
+  }
+
+  function pause() {
+    if (!isRunning()) return;
+    state.accumulated = elapsedMs();
+    state.startedAt = 0;
+    state.paused = true;
+    persistRunning();
+    stopTicker();
+    resetStopConfirm();
+    updateUI();
+    updateDisplay();
+  }
+
+  function togglePlay() {
+    if (isRunning()) pause();
+    else start();
+  }
+
+  function lap() {
+    if (!isRunning()) return;
+    state.laps.push({ at: elapsedMs() });
+    persistRunning();
+    updateUI();
+  }
+
+  function resetAll() {
+    resetStopConfirm();
+    state = { wallStart: 0, startedAt: 0, accumulated: 0, paused: false, laps: [] };
+    persistRunning();
+    stopTicker();
+    updateUI();
+    updateDisplay();
+  }
+
+  function onStopClick() {
+    if (!isRunning() && !isPaused()) return;
+    var net = elapsedMs();
+    if (net < MIN_SAVE_MS) {
+      resetAll();
+      showHint('计时不足 3 秒，已取消且未保存');
+      return;
+    }
+    if (!stopArmed) {
+      stopArmed = true;
+      stopBtn.textContent = '确认停止';
+      stopBtn.classList.add('armed');
+      stopArmTimer = window.setTimeout(resetStopConfirm, 2500);
+      return;
+    }
+    resetStopConfirm();
+    var rec = {
+      id: genId(),
+      name: '计时 ' + (records.length + 1),
+      startAt: state.wallStart,
+      endAt: Date.now(),
+      durationMs: net,
+      laps: state.laps.map(function (lap) { return { at: lap.at }; })
+    };
+    records.unshift(rec);
+    persistRecords();
+    resetAll();
+    renderRecords();
+    showHint('已保存：' + rec.name + '，可点击名称修改');
+  }
+
+  function segments(rec) {
+    var segs = [];
+    var prev = 0;
+    rec.laps.forEach(function (lap) {
+      segs.push(Math.max(0, lap.at - prev));
+      prev = lap.at;
+    });
+    segs.push(Math.max(0, rec.durationMs - prev));
+    return segs;
+  }
+
+  function renderRecords() {
+    var frag = document.createDocumentFragment();
+    emptyTip.hidden = records.length > 0;
+
+    records.forEach(function (rec, index) {
+      var art = document.createElement('article');
+      art.className = 'rec';
+
+      var top = document.createElement('div');
+      top.className = 'rec-top';
+
+      var nameInput = document.createElement('input');
+      nameInput.type = 'text';
+      nameInput.className = 'rec-name';
+      nameInput.value = rec.name;
+      nameInput.maxLength = MAX_NAME;
+      nameInput.setAttribute('aria-label', '记录名称');
+      nameInput.addEventListener('input', function () {
+        rec.name = nameInput.value.trim() || '未命名记录';
+        persistRecords();
+      });
+      nameInput.addEventListener('blur', function () {
+        if (!nameInput.value.trim()) {
+          rec.name = '未命名记录';
+          nameInput.value = rec.name;
+        }
+        persistRecords();
+      });
+
+      var del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'rec-del';
+      del.textContent = '×';
+      del.setAttribute('aria-label', '删除记录 ' + (index + 1));
+      del.addEventListener('click', function () {
+        records.splice(index, 1);
+        persistRecords();
+        renderRecords();
+      });
+
+      top.appendChild(nameInput);
+      top.appendChild(del);
+
+      var meta = document.createElement('div');
+      meta.className = 'rec-meta';
+      meta.textContent = formatWall(rec.startAt) + ' → ' + formatWallTime(rec.endAt);
+
+      var line = document.createElement('div');
+      line.className = 'rec-line';
+      var dur = document.createElement('span');
+      dur.className = 'rec-dur';
+      dur.textContent = formatDuration(rec.durationMs);
+      line.appendChild(dur);
+
+      art.appendChild(top);
+      art.appendChild(meta);
+      art.appendChild(line);
+
+      if (rec.laps.length > 0) {
+        var segs = segments(rec);
+        var toggle = document.createElement('button');
+        toggle.type = 'button';
+        toggle.className = 'lap-toggle';
+        toggle.textContent = segs.length + ' 段';
+        toggle.setAttribute('aria-expanded', 'false');
+
+        var lapsBox = document.createElement('div');
+        lapsBox.className = 'rec-laps';
+        lapsBox.hidden = true;
+        segs.forEach(function (seg, i) {
+          var row = document.createElement('div');
+          row.className = 'lap-row';
+          var lab = document.createElement('span');
+          lab.className = 'lap-name';
+          lab.textContent = '第 ' + (i + 1) + ' 段';
+          var val = document.createElement('b');
+          val.textContent = formatDuration(seg);
+          row.appendChild(lab);
+          row.appendChild(val);
+          lapsBox.appendChild(row);
+        });
+
+        toggle.addEventListener('click', function () {
+          var open = lapsBox.hidden;
+          lapsBox.hidden = !open;
+          toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        });
+
+        line.appendChild(toggle);
+        art.appendChild(lapsBox);
+      }
+
+      frag.appendChild(art);
+    });
+
+    recordsEl.replaceChildren(frag);
+  }
+
+  function exportRecords() {
+    var payload = {
+      app: 'html-card.stopwatch',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      records: records
+    };
+    var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    var d = new Date();
+    a.href = url;
+    a.download = 'stopwatch-records-' + d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + '.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    showHint('已导出 ' + records.length + ' 条记录');
+  }
+
+  function importRecords(rawText) {
+    var parsed;
+    try { parsed = JSON.parse(rawText); } catch (e) {
+      showHint('导入失败：不是有效的 JSON 文件');
+      return;
+    }
+    var list = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.records) ? parsed.records : null);
+    if (!list) {
+      showHint('导入失败：文件里没有 records 数组');
+      return;
+    }
+    var incoming = list.map(sanitizeRecord).filter(Boolean);
+    if (!incoming.length) {
+      showHint('导入失败：没有可用的记录');
+      return;
+    }
+    var byId = {};
+    records.forEach(function (rec) { byId[rec.id] = true; });
+    var added = 0;
+    incoming.forEach(function (rec) {
+      if (!byId[rec.id]) {
+        records.push(rec);
+        byId[rec.id] = true;
+        added++;
+      }
+    });
+    records.sort(function (a, b) { return b.startAt - a.startAt; });
+    persistRecords();
+    renderRecords();
+    showHint('导入完成：新增 ' + added + ' 条，共 ' + records.length + ' 条');
+  }
+
+  function onClearClick() {
+    if (!records.length) {
+      showHint('还没有记录可清空');
+      return;
+    }
+    if (!clearArmed) {
+      clearArmed = true;
+      clearBtn.textContent = '确认清空';
+      clearBtn.classList.add('armed');
+      clearArmTimer = window.setTimeout(resetClearConfirm, 2500);
+      return;
+    }
+    resetClearConfirm();
+    records = [];
+    persistRecords();
+    renderRecords();
+    showHint('已清空全部记录');
+  }
+
+  startBtn.addEventListener('click', togglePlay);
+  lapBtn.addEventListener('click', lap);
+  stopBtn.addEventListener('click', onStopClick);
+  clearBtn.addEventListener('click', onClearClick);
+  exportBtn.addEventListener('click', exportRecords);
+  importBtn.addEventListener('click', function () { importFile.click(); });
+  importFile.addEventListener('change', function () {
+    var file = importFile.files && importFile.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      importRecords(String(reader.result || ''));
+      importFile.value = '';
+    };
+    reader.onerror = function () {
+      showHint('导入失败：读取文件出错');
+      importFile.value = '';
+    };
+    reader.readAsText(file);
+  });
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) {
+      stopTicker();
+    } else if (isRunning()) {
+      startTicker();
+      updateDisplay();
+    }
+  });
+
+  // 恢复上次的运行/暂停状态
+  var savedRun = loadRunning();
+  if (savedRun) state = savedRun;
+
+  if (isRunning()) startTicker();
+  updateUI();
+  updateDisplay();
+  renderRecords();
+})();
+</script>
+</body>
+</html>
