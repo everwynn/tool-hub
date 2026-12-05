@@ -1,0 +1,704 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>习惯打卡 · HTML 卡片</title>
+<meta name="description" content="单文件习惯打卡：多习惯管理、每日打卡与补卡、连续天数、近 26 周热力图，数据只保存在本机浏览器">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  :root {
+    color-scheme: light dark;
+    --bg: #f1f5f9;
+    --surface: #ffffff;
+    --surface-2: #f8fafc;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --muted: #64748b;
+    --accent: #059669;
+    --accent-soft: rgba(16, 185, 129, .12);
+    --on-accent: #ffffff;
+    --danger: #dc2626;
+    --shadow: 0 1px 2px rgba(15, 23, 42, .05), 0 10px 28px -18px rgba(15, 23, 42, .28);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #020617;
+      --surface: #0f172a;
+      --surface-2: #131f36;
+      --border: #1e293b;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #34d399;
+      --accent-soft: rgba(52, 211, 153, .14);
+      --on-accent: #052e16;
+      --danger: #f87171;
+      --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 14px 34px -20px rgba(0, 0, 0, .9);
+    }
+  }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .app { max-width: 560px; margin: 0 auto; padding: 20px 16px 40px; }
+  .head { margin-bottom: 14px; }
+  .head h1 { margin: 0; font-size: 19px; letter-spacing: .01em; }
+  .head p { margin: 5px 0 0; font-size: 12px; color: var(--muted); }
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    box-shadow: var(--shadow);
+    padding: 14px;
+    margin-bottom: 12px;
+  }
+  h2 { margin: 0 0 10px; font-size: 14px; font-weight: 600; white-space: nowrap; }
+  .panel-head {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 6px; flex-wrap: wrap; margin-bottom: 10px;
+  }
+  .panel-head h2 { margin: 0; }
+  .panel-actions { display: flex; gap: 6px; }
+  .ghost {
+    height: 30px; padding: 0 10px;
+    border: 1px solid var(--border); border-radius: 8px;
+    background: transparent; color: var(--muted);
+    font-family: inherit; font-size: 12px; cursor: pointer;
+    white-space: nowrap;
+  }
+  .ghost:hover { color: var(--accent); border-color: var(--accent); }
+  .ghost.armed { color: #ffffff; background: var(--danger); border-color: var(--danger); }
+  .ghost.primary { color: var(--accent); border-color: var(--accent); }
+  /* 新增习惯 */
+  .emoji-grid { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .emoji-opt {
+    width: 34px; height: 34px;
+    display: flex; align-items: center; justify-content: center;
+    border: 1px solid var(--border); border-radius: 9px;
+    background: var(--surface-2); font-size: 16px; cursor: pointer;
+    padding: 0;
+  }
+  .emoji-opt.active { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent); }
+  .add-row { display: flex; gap: 8px; }
+  #habitName {
+    flex: 1; min-width: 0; height: 38px; padding: 0 10px;
+    border: 1px solid var(--border); border-radius: 10px;
+    background: var(--surface-2); color: var(--text);
+    font-family: inherit; font-size: 13px;
+  }
+  #habitName:focus { outline: none; border-color: var(--accent); }
+  .btn {
+    height: 38px; padding: 0 16px;
+    border: 1px solid var(--border); border-radius: 10px;
+    background: var(--surface-2); color: var(--text);
+    font-family: inherit; font-size: 13px; font-weight: 600;
+    cursor: pointer; flex: none;
+  }
+  .btn:active { transform: scale(.985); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .btn.danger-ghost { color: var(--danger); border-color: var(--border); background: transparent; }
+  .btn.danger-ghost.armed { background: var(--danger); border-color: var(--danger); color: #ffffff; }
+  /* 习惯卡片 */
+  .habit-card { padding: 12px 14px 14px; }
+  .habit-top { display: flex; align-items: center; gap: 10px; }
+  .habit-icon {
+    width: 38px; height: 38px; flex: none;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--surface-2); border-radius: 10px; font-size: 18px;
+  }
+  .habit-info { flex: 1; min-width: 0; }
+  .habit-name {
+    font-size: 14px; font-weight: 600;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .habit-streak { margin-top: 2px; font-size: 11px; color: var(--muted); }
+  .habit-streak b { color: var(--accent); font-weight: 600; }
+  .heat-toggle {
+    flex: none; height: 26px; padding: 0 9px;
+    border: 1px solid var(--border); border-radius: 8px;
+    background: transparent; color: var(--muted);
+    font-family: inherit; font-size: 11px; cursor: pointer;
+    white-space: nowrap;
+  }
+  .heat-toggle:hover { color: var(--accent); border-color: var(--accent); }
+  .heat-toggle[aria-expanded="true"] { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+  /* 最近 7 天 */
+  .week-row { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin: 12px 0 10px; }
+  .day-col { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .day-label { font-size: 10px; color: var(--muted); }
+  .cell {
+    width: 100%; aspect-ratio: 1;
+    max-width: 40px;
+    border: 1px solid var(--border); border-radius: 9px;
+    background: var(--surface-2); color: transparent;
+    font-family: inherit; font-size: 13px; line-height: 1;
+    cursor: pointer; padding: 0;
+  }
+  .cell:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .cell.done { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .cell.today { box-shadow: 0 0 0 2px var(--accent); }
+  .cell.today.done { box-shadow: none; }
+  .today-btn { width: 100%; }
+  .today-btn.done {
+    background: var(--surface-2); border-color: var(--accent); color: var(--accent);
+  }
+  /* 热力图展开区 */
+  .heat-wrap { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--border); }
+  .heat-stats { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 10px; font-size: 12px; color: var(--muted); }
+  .heat-stats b { color: var(--text); font-weight: 600; }
+  .heatmap { display: grid; grid-template-rows: repeat(7, 1fr); grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; }
+  .heat-cell { aspect-ratio: 1; border-radius: 3px; background: var(--border); opacity: .55; }
+  .heat-cell.done { background: var(--accent); opacity: 1; }
+  .heat-cell.today-cell { box-shadow: 0 0 0 1.5px var(--accent); opacity: 1; }
+  .heat-foot { margin-top: 6px; display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); }
+  .manage-row { display: flex; gap: 8px; margin-top: 12px; }
+  .manage-row .btn { flex: 1; }
+  .rename-row { display: flex; gap: 8px; margin-top: 12px; }
+  .rename-row input {
+    flex: 1; min-width: 0; height: 36px; padding: 0 10px;
+    border: 1px solid var(--accent); border-radius: 10px;
+    background: var(--surface-2); color: var(--text);
+    font-family: inherit; font-size: 13px;
+  }
+  .rename-row input:focus { outline: none; }
+  .empty-tip { margin: 4px 0 0; text-align: center; font-size: 12px; line-height: 1.6; color: var(--muted); }
+  .hint { margin: 14px 0 0; text-align: center; font-size: 12px; line-height: 1.6; color: var(--muted); }
+</style>
+</head>
+<body>
+<main class="app">
+  <header class="head">
+    <h1>习惯打卡</h1>
+    <p>打卡记录保存在这台设备的浏览器里 · 可导出备份</p>
+  </header>
+
+  <section class="panel" aria-label="习惯管理">
+    <div class="panel-head">
+      <h2>我的习惯</h2>
+      <div class="panel-actions">
+        <button class="ghost primary" id="addToggleBtn" type="button">＋ 新习惯</button>
+        <button class="ghost" id="exportBtn" type="button">导出</button>
+        <button class="ghost" id="importBtn" type="button">导入</button>
+      </div>
+    </div>
+    <input type="file" id="importFile" accept=".json,application/json" hidden>
+    <div id="addForm" hidden>
+      <div class="emoji-grid" id="emojiGrid" role="radiogroup" aria-label="选择图标"></div>
+      <div class="add-row">
+        <input id="habitName" type="text" maxlength="20" placeholder="习惯名称，比如：每天读书 20 分钟" aria-label="习惯名称">
+        <button class="btn primary" id="addHabitBtn" type="button">添加</button>
+      </div>
+    </div>
+    <p class="empty-tip" id="emptyTip" hidden>还没有习惯。点右上角「＋ 新习惯」添加一个想坚持的小事。</p>
+  </section>
+
+  <div id="habitList"></div>
+
+  <p class="hint" id="hint">点「今天打卡」记录今天，点格子可以补卡或取消。<br>单文件页面，可下载到本地离线使用。</p>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  var HABITS_KEY = 'html-card.habits.records.v1';
+  var MAX_NAME = 20;
+  var EMOJIS = ['💪', '📖', '🏃', '💧', '🧘', '🌙', '🎯', '✍️', '🍎', '🚭', '💤', '🧹'];
+  var WEEK_NAMES = ['日', '一', '二', '三', '四', '五', '六'];
+  var HEAT_WEEKS = 26;
+
+  var addToggleBtn = document.getElementById('addToggleBtn');
+  var addForm = document.getElementById('addForm');
+  var emojiGrid = document.getElementById('emojiGrid');
+  var habitName = document.getElementById('habitName');
+  var addHabitBtn = document.getElementById('addHabitBtn');
+  var exportBtn = document.getElementById('exportBtn');
+  var importBtn = document.getElementById('importBtn');
+  var importFile = document.getElementById('importFile');
+  var emptyTip = document.getElementById('emptyTip');
+  var habitList = document.getElementById('habitList');
+  var hintEl = document.getElementById('hint');
+  var hintHTML = hintEl.innerHTML;
+
+  var habits = loadHabits();
+  var formIcon = EMOJIS[0];
+  var expanded = {};
+  var renamingId = null;
+  var armedDeleteId = null;
+  var armedTimer = null;
+  var hintTimer = null;
+  var lastDay = todayStr();
+
+  function pad2(n) { return String(n).padStart(2, '0'); }
+
+  function fmtDate(d) {
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+  }
+
+  function todayStr() { return fmtDate(new Date()); }
+
+  function genId() {
+    return Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  }
+
+  function showHint(msg) {
+    hintEl.textContent = msg;
+    window.clearTimeout(hintTimer);
+    hintTimer = window.setTimeout(function () { hintEl.innerHTML = hintHTML; }, 3200);
+  }
+
+  function loadHabits() {
+    try {
+      var raw = JSON.parse(localStorage.getItem(HABITS_KEY) || '[]');
+      if (Array.isArray(raw)) return raw.map(sanitizeHabit).filter(Boolean);
+    } catch (e) { /* 忽略损坏数据 */ }
+    return [];
+  }
+
+  function persistHabits() {
+    try { localStorage.setItem(HABITS_KEY, JSON.stringify(habits)); } catch (e) { /* 忽略写入失败 */ }
+  }
+
+  function sanitizeHabit(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    var name = typeof raw.name === 'string' ? raw.name.trim().slice(0, MAX_NAME) : '';
+    if (!name) return null;
+    var days = {};
+    if (raw.days && typeof raw.days === 'object') {
+      Object.keys(raw.days).forEach(function (key) {
+        if (/^\d{4}-\d{2}-\d{2}$/.test(key) && raw.days[key]) days[key] = 1;
+      });
+    }
+    return {
+      id: typeof raw.id === 'string' && raw.id ? raw.id : genId(),
+      name: name,
+      icon: typeof raw.icon === 'string' && raw.icon ? raw.icon.slice(0, 8) : EMOJIS[0],
+      days: days,
+      createdAt: Number(raw.createdAt) > 0 ? Number(raw.createdAt) : Date.now()
+    };
+  }
+
+  // 当前连续天数：今天未打卡时从昨天起算
+  function streakOf(habit) {
+    var count = 0;
+    var d = new Date();
+    d.setHours(0, 0, 0, 0);
+    if (!habit.days[fmtDate(d)]) d.setDate(d.getDate() - 1);
+    while (habit.days[fmtDate(d)]) {
+      count++;
+      d.setDate(d.getDate() - 1);
+    }
+    return count;
+  }
+
+  function monthStats(habit) {
+    var now = new Date();
+    var y = now.getFullYear();
+    var m = now.getMonth();
+    var done = 0;
+    var total = 0;
+    for (var d = 1; d <= now.getDate(); d++) {
+      total++;
+      if (habit.days[y + '-' + pad2(m + 1) + '-' + pad2(d)]) done++;
+    }
+    return { done: done, total: total };
+  }
+
+  function toggleDay(habit, dateStr) {
+    if (habit.days[dateStr]) delete habit.days[dateStr];
+    else habit.days[dateStr] = 1;
+    persistHabits();
+    renderList();
+  }
+
+  function latest7() {
+    var list = [];
+    var d = new Date();
+    d.setHours(0, 0, 0, 0);
+    for (var i = 6; i >= 0; i--) {
+      var day = new Date(d);
+      day.setDate(d.getDate() - i);
+      list.push(day);
+    }
+    return list;
+  }
+
+  function buildWeekRow(habit) {
+    var row = document.createElement('div');
+    row.className = 'week-row';
+    var today = todayStr();
+    latest7().forEach(function (day) {
+      var key = fmtDate(day);
+      var col = document.createElement('div');
+      col.className = 'day-col';
+      var label = document.createElement('span');
+      label.className = 'day-label';
+      label.textContent = '周' + WEEK_NAMES[day.getDay()];
+      var cell = document.createElement('button');
+      cell.type = 'button';
+      cell.className = 'cell';
+      if (habit.days[key]) cell.classList.add('done');
+      if (key === today) cell.classList.add('today');
+      cell.textContent = '✓';
+      cell.setAttribute('aria-label', (key === today ? '今天' : key) + (habit.days[key] ? '已打卡，点击取消' : '未打卡，点击补卡'));
+      cell.addEventListener('click', function () { toggleDay(habit, key); });
+      col.appendChild(label);
+      col.appendChild(cell);
+      row.appendChild(col);
+    });
+    return row;
+  }
+
+  function buildHeatmap(habit) {
+    var wrap = document.createElement('div');
+    var today = new Date();
+    today.setHours(0, 0, 0, 0);
+    var dow = (today.getDay() + 6) % 7; // 周一为 0
+    var thisMonday = new Date(today);
+    thisMonday.setDate(today.getDate() - dow);
+    var start = new Date(thisMonday);
+    start.setDate(thisMonday.getDate() - (HEAT_WEEKS - 1) * 7);
+
+    var stats = document.createElement('div');
+    stats.className = 'heat-stats';
+    var ms = monthStats(habit);
+    var total = Object.keys(habit.days).length;
+    var streak = streakOf(habit);
+    stats.innerHTML = '本月 <b>' + ms.done + '/' + ms.total + '</b> 天 · 累计 <b>' + total + '</b> 天 · 连续 <b>' + streak + '</b> 天';
+
+    var grid = document.createElement('div');
+    grid.className = 'heatmap';
+    grid.setAttribute('role', 'img');
+    grid.setAttribute('aria-label', '近 ' + HEAT_WEEKS + ' 周打卡热力图');
+    var todayKey = fmtDate(today);
+    var d = new Date(start);
+    while (d <= today) {
+      var key = fmtDate(d);
+      var cell = document.createElement('div');
+      cell.className = 'heat-cell';
+      if (habit.days[key]) cell.classList.add('done');
+      if (key === todayKey) cell.classList.add('today-cell');
+      cell.title = key + (habit.days[key] ? ' 已打卡' : '');
+      grid.appendChild(cell);
+      d.setDate(d.getDate() + 1);
+    }
+
+    var foot = document.createElement('div');
+    foot.className = 'heat-foot';
+    var left = document.createElement('span');
+    left.textContent = '近 ' + HEAT_WEEKS + ' 周';
+    var right = document.createElement('span');
+    right.textContent = '今天';
+    foot.appendChild(left);
+    foot.appendChild(right);
+
+    wrap.appendChild(stats);
+    wrap.appendChild(grid);
+    wrap.appendChild(foot);
+    return wrap;
+  }
+
+  function resetArmedDelete() {
+    if (!armedDeleteId) return;
+    armedDeleteId = null;
+    window.clearTimeout(armedTimer);
+    renderList();
+  }
+
+  function deleteHabit(id) {
+    if (armedDeleteId !== id) {
+      armedDeleteId = id;
+      window.clearTimeout(armedTimer);
+      armedTimer = window.setTimeout(resetArmedDelete, 2500);
+      renderList();
+      return;
+    }
+    armedDeleteId = null;
+    window.clearTimeout(armedTimer);
+    habits = habits.filter(function (h) { return h.id !== id; });
+    delete expanded[id];
+    persistHabits();
+    renderList();
+    showHint('已删除习惯');
+  }
+
+  function saveRename(habit, value) {
+    var name = value.trim().slice(0, MAX_NAME);
+    if (!name) {
+      renamingId = null;
+      renderList();
+      showHint('名称不能为空');
+      return;
+    }
+    habit.name = name;
+    renamingId = null;
+    persistHabits();
+    renderList();
+  }
+
+  function buildRenameRow(habit) {
+    var row = document.createElement('div');
+    row.className = 'rename-row';
+    var input = document.createElement('input');
+    input.type = 'text';
+    input.value = habit.name;
+    input.maxLength = MAX_NAME;
+    input.setAttribute('aria-label', '新的习惯名称');
+    input.addEventListener('keydown', function (event) {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        saveRename(habit, input.value);
+      } else if (event.key === 'Escape') {
+        event.preventDefault();
+        renamingId = null;
+        renderList();
+      }
+    });
+    var ok = document.createElement('button');
+    ok.type = 'button';
+    ok.className = 'btn primary';
+    ok.textContent = '保存';
+    ok.addEventListener('click', function () { saveRename(habit, input.value); });
+    row.appendChild(input);
+    row.appendChild(ok);
+    return row;
+  }
+
+  function buildHabitCard(habit) {
+    var card = document.createElement('section');
+    card.className = 'panel habit-card';
+
+    var top = document.createElement('div');
+    top.className = 'habit-top';
+
+    var icon = document.createElement('span');
+    icon.className = 'habit-icon';
+    icon.textContent = habit.icon;
+    icon.setAttribute('aria-hidden', 'true');
+
+    var info = document.createElement('div');
+    info.className = 'habit-info';
+    var name = document.createElement('div');
+    name.className = 'habit-name';
+    name.textContent = habit.name;
+    var streak = document.createElement('div');
+    streak.className = 'habit-streak';
+    var n = streakOf(habit);
+    streak.innerHTML = n > 0 ? '连续 <b>' + n + '</b> 天' : '从今天开始';
+    info.appendChild(name);
+    info.appendChild(streak);
+
+    var heatBtn = document.createElement('button');
+    heatBtn.type = 'button';
+    heatBtn.className = 'heat-toggle';
+    var isOpen = !!expanded[habit.id];
+    heatBtn.textContent = '热力图 ' + (isOpen ? '▴' : '▾');
+    heatBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    heatBtn.setAttribute('aria-label', '热力图 ' + habit.name);
+    heatBtn.addEventListener('click', function () {
+      if (expanded[habit.id]) delete expanded[habit.id];
+      else expanded[habit.id] = true;
+      renderList();
+    });
+
+    top.appendChild(icon);
+    top.appendChild(info);
+    top.appendChild(heatBtn);
+    card.appendChild(top);
+    card.appendChild(buildWeekRow(habit));
+
+    var today = todayStr();
+    var todayBtn = document.createElement('button');
+    todayBtn.type = 'button';
+    todayBtn.className = 'btn today-btn' + (habit.days[today] ? ' done' : ' primary');
+    todayBtn.textContent = habit.days[today] ? '已打卡 · 点击取消' : '今天打卡';
+    todayBtn.addEventListener('click', function () { toggleDay(habit, today); });
+    card.appendChild(todayBtn);
+
+    if (isOpen) {
+      var wrap = document.createElement('div');
+      wrap.className = 'heat-wrap';
+      if (renamingId === habit.id) {
+        wrap.appendChild(buildRenameRow(habit));
+      } else {
+        wrap.appendChild(buildHeatmap(habit));
+        var manage = document.createElement('div');
+        manage.className = 'manage-row';
+        var renameBtn = document.createElement('button');
+        renameBtn.type = 'button';
+        renameBtn.className = 'btn';
+        renameBtn.textContent = '改名';
+        renameBtn.addEventListener('click', function () {
+          renamingId = habit.id;
+          renderList();
+        });
+        var delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'btn danger-ghost' + (armedDeleteId === habit.id ? ' armed' : '');
+        delBtn.textContent = armedDeleteId === habit.id ? '确认删除' : '删除';
+        delBtn.addEventListener('click', function () { deleteHabit(habit.id); });
+        manage.appendChild(renameBtn);
+        manage.appendChild(delBtn);
+        wrap.appendChild(manage);
+      }
+      card.appendChild(wrap);
+    }
+
+    return card;
+  }
+
+  function renderList() {
+    emptyTip.hidden = habits.length > 0;
+    var frag = document.createDocumentFragment();
+    habits.forEach(function (habit) {
+      frag.appendChild(buildHabitCard(habit));
+    });
+    habitList.replaceChildren(frag);
+    if (renamingId) {
+      var input = habitList.querySelector('.rename-row input');
+      if (input) {
+        input.focus();
+        input.select();
+      }
+    }
+  }
+
+  function renderEmojiGrid() {
+    var frag = document.createDocumentFragment();
+    EMOJIS.forEach(function (emoji) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'emoji-opt' + (emoji === formIcon ? ' active' : '');
+      btn.textContent = emoji;
+      btn.setAttribute('role', 'radio');
+      btn.setAttribute('aria-checked', emoji === formIcon ? 'true' : 'false');
+      btn.setAttribute('aria-label', '图标 ' + emoji);
+      btn.addEventListener('click', function () {
+        formIcon = emoji;
+        renderEmojiGrid();
+      });
+      frag.appendChild(btn);
+    });
+    emojiGrid.replaceChildren(frag);
+  }
+
+  function onAddHabit() {
+    var name = habitName.value.trim().slice(0, MAX_NAME);
+    if (!name) {
+      habitName.focus();
+      return;
+    }
+    habits.push({
+      id: genId(),
+      name: name,
+      icon: formIcon,
+      days: {},
+      createdAt: Date.now()
+    });
+    persistHabits();
+    habitName.value = '';
+    addForm.hidden = true;
+    renderList();
+    showHint('已添加习惯：' + name);
+  }
+
+  function exportHabits() {
+    if (!habits.length) {
+      showHint('还没有习惯可导出');
+      return;
+    }
+    var payload = {
+      app: 'html-card.habits',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      habits: habits
+    };
+    var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    var d = new Date();
+    a.href = url;
+    a.download = 'habits-' + d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + '.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    showHint('已导出 ' + habits.length + ' 个习惯');
+  }
+
+  function importHabits(rawText) {
+    var parsed;
+    try { parsed = JSON.parse(rawText); } catch (e) {
+      showHint('导入失败：不是有效的 JSON 文件');
+      return;
+    }
+    var list = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.habits) ? parsed.habits : null);
+    if (!list) {
+      showHint('导入失败：文件里没有 habits 数组');
+      return;
+    }
+    var incoming = list.map(sanitizeHabit).filter(Boolean);
+    if (!incoming.length) {
+      showHint('导入失败：没有可用的习惯');
+      return;
+    }
+    var byId = {};
+    habits.forEach(function (h) { byId[h.id] = true; });
+    var added = 0;
+    incoming.forEach(function (h) {
+      if (!byId[h.id]) {
+        habits.push(h);
+        byId[h.id] = true;
+        added++;
+      }
+    });
+    persistHabits();
+    renderList();
+    showHint('导入完成：新增 ' + added + ' 个，共 ' + habits.length + ' 个习惯');
+  }
+
+  addToggleBtn.addEventListener('click', function () {
+    addForm.hidden = !addForm.hidden;
+    if (!addForm.hidden) habitName.focus();
+  });
+  addHabitBtn.addEventListener('click', onAddHabit);
+  habitName.addEventListener('keydown', function (event) {
+    if (event.key === 'Enter') { event.preventDefault(); onAddHabit(); }
+  });
+  exportBtn.addEventListener('click', exportHabits);
+  importBtn.addEventListener('click', function () { importFile.click(); });
+  importFile.addEventListener('change', function () {
+    var file = importFile.files && importFile.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      importHabits(String(reader.result || ''));
+      importFile.value = '';
+    };
+    reader.onerror = function () {
+      showHint('导入失败：读取文件出错');
+      importFile.value = '';
+    };
+    reader.readAsText(file);
+  });
+
+  // 页面开着跨天时刷新「今天」
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden && todayStr() !== lastDay) {
+      lastDay = todayStr();
+      renderList();
+    }
+  });
+
+  renderEmojiGrid();
+  renderList();
+})();
+</script>
+</body>
+</html>
