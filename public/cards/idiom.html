@@ -1,0 +1,685 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>猜成语 · HTML 卡片</title>
+<meta name="description" content="每日一题：看释义猜四字成语，六次机会，绿黄灰反馈，成绩图一键分享，单文件离线可玩">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  :root {
+    color-scheme: light dark;
+    --bg: #f1f5f9;
+    --surface: #ffffff;
+    --surface-2: #f8fafc;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --muted: #64748b;
+    --accent: #059669;
+    --accent-soft: rgba(16, 185, 129, .12);
+    --on-accent: #ffffff;
+    --danger: #dc2626;
+    --shadow: 0 1px 2px rgba(15, 23, 42, .05), 0 10px 28px -18px rgba(15, 23, 42, .28);
+    --tile-empty: #ffffff;
+    --tile-empty-border: #cbd5e1;
+    --tile-green: #059669;
+    --tile-yellow: #d97706;
+    --tile-gray: #94a3b8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #020617;
+      --surface: #0f172a;
+      --surface-2: #131f36;
+      --border: #1e293b;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #34d399;
+      --accent-soft: rgba(52, 211, 153, .14);
+      --on-accent: #052e16;
+      --danger: #f87171;
+      --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 14px 34px -20px rgba(0, 0, 0, .9);
+      --tile-empty: #0f172a;
+      --tile-empty-border: #334155;
+      --tile-green: #059669;
+      --tile-yellow: #b45309;
+      --tile-gray: #475569;
+    }
+  }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .app { max-width: 560px; margin: 0 auto; padding: 20px 16px 40px; }
+  .head { margin-bottom: 14px; }
+  .head h1 { margin: 0; font-size: 19px; letter-spacing: .01em; }
+  .head p { margin: 5px 0 0; font-size: 12px; color: var(--muted); }
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    box-shadow: var(--shadow);
+    padding: 14px;
+    margin-bottom: 12px;
+  }
+  /* 统计条 */
+  .stats-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; }
+  .stat-item b { display: block; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .stat-item span { display: block; margin-top: 2px; font-size: 11px; color: var(--muted); }
+  .stat-item b.accent { color: var(--accent); }
+  /* 谜面 */
+  .clue-box { margin-bottom: 14px; padding: 10px 12px; border-radius: 12px; background: var(--accent-soft); }
+  .clue-tag { display: block; margin-bottom: 3px; font-size: 10px; font-weight: 700; letter-spacing: .12em; color: var(--accent); }
+  .clue-text { margin: 0; font-size: 14px; line-height: 1.65; }
+  /* 棋盘 */
+  .board { display: grid; gap: 8px; max-width: 268px; margin: 0 auto 14px; }
+  .b-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .b-cell {
+    aspect-ratio: 1;
+    display: flex; align-items: center; justify-content: center;
+    border: 2px solid var(--tile-empty-border); border-radius: 10px;
+    background: var(--tile-empty);
+    font-size: clamp(20px, 7vw, 26px); font-weight: 700;
+    color: var(--text);
+    transition: background-color .15s ease, border-color .15s ease;
+  }
+  .b-cell.current { border-color: var(--accent); }
+  .b-cell.st2 { background: var(--tile-green); border-color: var(--tile-green); color: #ffffff; }
+  .b-cell.st1 { background: var(--tile-yellow); border-color: var(--tile-yellow); color: #ffffff; }
+  .b-cell.st0 { background: var(--tile-gray); border-color: var(--tile-gray); color: #ffffff; }
+  /* 输入区 */
+  .input-row { display: flex; gap: 8px; }
+  #guessInput {
+    flex: 1; min-width: 0; height: 42px; padding: 0 12px;
+    border: 1px solid var(--border); border-radius: 12px;
+    background: var(--surface-2); color: var(--text);
+    font-family: inherit; font-size: 16px; text-align: center; letter-spacing: .35em;
+    text-indent: .35em;
+  }
+  #guessInput:focus { outline: none; border-color: var(--accent); }
+  #guessInput:disabled { opacity: .5; }
+  .btn {
+    height: 42px; padding: 0 18px; flex: none;
+    border: 1px solid var(--border); border-radius: 12px;
+    background: var(--surface-2); color: var(--text);
+    font-family: inherit; font-size: 14px; font-weight: 600;
+    cursor: pointer;
+  }
+  .btn:active:not(:disabled) { transform: scale(.98); }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .msg { margin: 10px 0 0; min-height: 18px; text-align: center; font-size: 12px; color: var(--danger); }
+  /* 完成区 */
+  .done-box { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--border); text-align: center; }
+  .done-text { margin: 0 0 4px; font-size: 14px; font-weight: 600; }
+  .done-text.win { color: var(--accent); }
+  .done-text.lose { color: var(--danger); }
+  .answer-line { margin: 0 0 12px; font-size: 13px; color: var(--muted); }
+  .answer-line b { color: var(--text); font-size: 15px; letter-spacing: .1em; }
+  #shareBtn { width: 100%; }
+  /* 图例 */
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); align-items: center; }
+  .legend-item { display: inline-flex; align-items: center; gap: 6px; }
+  .sw { width: 14px; height: 14px; border-radius: 4px; flex: none; }
+  .sw.green { background: var(--tile-green); }
+  .sw.yellow { background: var(--tile-yellow); }
+  .sw.gray { background: var(--tile-gray); }
+  .hint { margin: 14px 0 0; text-align: center; font-size: 12px; line-height: 1.6; color: var(--muted); }
+</style>
+</head>
+<body>
+<main class="app">
+  <header class="head">
+    <h1>猜成语</h1>
+    <p>每日一题 · 看释义猜成语 · 六次机会</p>
+  </header>
+
+  <section class="panel stats-bar" aria-label="战绩统计">
+    <div class="stat-item"><b class="accent" id="statStreak">0</b><span>连续天数</span></div>
+    <div class="stat-item"><b id="statPlayed">0</b><span>已玩</span></div>
+    <div class="stat-item"><b id="statRate">—</b><span>胜率</span></div>
+  </section>
+
+  <section class="panel" aria-label="猜成语">
+    <div class="clue-box">
+      <span class="clue-tag">今日谜面</span>
+      <p class="clue-text" id="clueText"></p>
+    </div>
+    <div class="board" id="board"></div>
+    <div class="input-row">
+      <input id="guessInput" type="text" maxlength="4" placeholder="输入四字成语" aria-label="输入四字成语">
+      <button class="btn primary" id="submitBtn" type="button">猜</button>
+    </div>
+    <p class="msg" id="msg" role="status"></p>
+    <div class="done-box" id="doneBox" hidden>
+      <p class="done-text" id="doneText"></p>
+      <p class="answer-line" id="answerLine">答案：<b id="answerText"></b></p>
+      <button class="btn primary" id="shareBtn" type="button">复制成绩图</button>
+    </div>
+  </section>
+
+  <section class="panel" aria-label="图例">
+    <div class="legend">
+      <span class="legend-item"><i class="sw green"></i>字对位置对</span>
+      <span class="legend-item"><i class="sw yellow"></i>字对位置错</span>
+      <span class="legend-item"><i class="sw gray"></i>不含这个字</span>
+    </div>
+    <p class="hint" style="margin-top:10px">每天零点换新题，答案由日期生成，同一天所有设备一致。<br>单文件页面，可下载到本地离线使用。</p>
+  </section>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  // v2：答案池改为带释义的 300 题，旧版进度不再对应，统一重置
+  var PROGRESS_KEY = 'html-card.idiom.progress.v2';
+  var STATS_KEY = 'html-card.idiom.stats.v2';
+  var MAX_TRIES = 6;
+
+  // 校验词典主体：所有可猜的四字成语（每日答案都包含在其中）
+  var ANSWERS = [
+    '一心一意', '三心二意', '四面八方', '五花八门', '七上八下', '九牛一毛', '十全十美', '百发百中',
+    '千军万马', '万紫千红', '五光十色', '七嘴八舌', '千方百计', '一清二楚', '一模一样', '一目了然',
+    '一鸣惊人', '一举两得', '一石二鸟', '一箭双雕', '一日千里', '一落千丈', '一败涂地', '一帆风顺',
+    '一劳永逸', '一视同仁', '一如既往', '一成不变', '一丝不苟', '一往无前', '一鼓作气', '一意孤行',
+    '一厢情愿', '一唱一和', '两面三刀', '三言两语', '三头六臂', '三顾茅庐', '四海为家', '四通八达',
+    '五湖四海', '六神无主', '八面玲珑', '九死一生', '十万火急', '万无一失', '万家灯火', '万里无云',
+    '万古长青', '千变万化', '千辛万苦', '千言万语', '千真万确', '千载难逢', '千钧一发', '百折不挠',
+    '百读不厌', '百家争鸣', '百感交集', '百战百胜', '百依百顺', '半斤八两', '十拿九稳', '五体投地',
+    '一网打尽', '一针见血', '一览无余', '一贫如洗', '一尘不染', '一蹶不振', '春暖花开', '鸟语花香',
+    '山清水秀', '风和日丽', '月明星稀', '晴空万里', '秋高气爽', '冰天雪地', '白雪皑皑', '山穷水尽',
+    '湖光山色', '江山如画', '花好月圆', '花红柳绿', '柳暗花明', '绿树成荫', '枝繁叶茂', '郁郁葱葱',
+    '生机勃勃', '烈日炎炎', '骄阳似火', '大雪纷飞', '滴水成冰', '寒风刺骨', '春意盎然', '春色满园',
+    '百花齐放', '争奇斗艳', '姹紫嫣红', '五颜六色', '雨过天晴', '风平浪静', '波涛汹涌', '惊涛骇浪',
+    '一望无际', '连绵起伏', '崇山峻岭', '悬崖峭壁', '荒无人烟', '人迹罕至', '画蛇添足', '守株待兔',
+    '掩耳盗铃', '刻舟求剑', '亡羊补牢', '井底之蛙', '杯弓蛇影', '狐假虎威', '画龙点睛', '对牛弹琴',
+    '拔苗助长', '叶公好龙', '鸡飞狗跳', '鹤立鸡群', '龙飞凤舞', '龙争虎斗', '生龙活虎', '如虎添翼',
+    '调虎离山', '马到成功', '万马奔腾', '汗马功劳', '老马识途', '盲人摸象', '螳臂当车', '蜻蜓点水',
+    '鱼贯而入', '雁过拔毛', '杀鸡取卵', '爱屋及乌', '呆若木鸡', '狼吞虎咽', '鸡犬不宁', '如鱼得水',
+    '浑水摸鱼', '独占鳌头', '莺歌燕舞', '黔驴技穷', '鹏程万里', '不耻下问', '温故知新', '学而不厌',
+    '循序渐进', '持之以恒', '锲而不舍', '精益求精', '全神贯注', '专心致志', '聚精会神', '废寝忘食',
+    '夜以继日', '悬梁刺股', '凿壁偷光', '囊萤映雪', '手不释卷', '博览群书', '学富五车', '满腹经纶',
+    '才华横溢', '出类拔萃', '名列前茅', '金榜题名', '功成名就', '名垂青史', '流芳百世', '勤学好问',
+    '学以致用', '融会贯通', '举一反三', '触类旁通', '孜孜不倦', '发人深省', '兢兢业业', '任劳任怨',
+    '鞠躬尽瘁', '呕心沥血', '披荆斩棘', '乘风破浪', '勇往直前', '奋发图强', '自强不息', '坚持不懈',
+    '坚韧不拔', '水滴石穿', '铁杵成针', '脚踏实地', '稳扎稳打', '埋头苦干', '力争上游', '志存高远',
+    '雄心壮志', '壮志凌云', '意气风发', '朝气蓬勃', '斗志昂扬', '慷慨激昂', '义无反顾', '视死如归',
+    '大义凛然', '临危不惧', '奋不顾身', '前赴后继', '继往开来', '舍己为人', '助人为乐', '见义勇为',
+    '拾金不昧', '雪中送炭', '锦上添花', '乐善好施', '大公无私', '克己奉公', '刚正不阿', '两袖清风',
+    '光明磊落', '表里如一', '言行一致', '一诺千金', '言而有信', '诚心诚意', '真心实意', '虚情假意',
+    '阳奉阴违', '口是心非', '见利忘义', '背信弃义', '忘恩负义', '恩将仇报', '过河拆桥', '自私自利',
+    '损人利己', '斤斤计较', '宽宏大量', '善解人意', '通情达理', '心花怒放', '眉飞色舞', '手忙脚乱',
+    '目瞪口呆', '口若悬河', '妙语连珠', '兴高采烈', '欢天喜地', '喜出望外', '喜气洋洋', '心旷神怡',
+    '喜笑颜开', '眉开眼笑', '笑逐颜开', '得意洋洋', '垂头丧气', '无精打采', '闷闷不乐', '愁眉苦脸',
+    '忧心忡忡', '心急如焚', '坐立不安', '忐忑不安', '提心吊胆', '胆战心惊', '惊慌失措', '魂飞魄散',
+    '大惊失色', '面红耳赤', '恼羞成怒', '怒气冲冲', '火冒三丈', '暴跳如雷', '心平气和', '平心静气',
+    '镇定自若', '若无其事', '满不在乎', '不屑一顾', '爱不释手', '恋恋不舍', '依依不舍', '念念不忘',
+    '记忆犹新', '历历在目', '深思熟虑', '冥思苦想', '绞尽脑汁', '恍然大悟', '茅塞顿开', '心领神会',
+    '心照不宣', '三思而行', '当机立断', '犹豫不决', '优柔寡断', '瞻前顾后', '畏首畏尾', '左思右想',
+    '异想天开', '手舞足蹈', '大摇大摆', '蹑手蹑脚', '东张西望', '左顾右盼', '奔走相告', '面面相觑',
+    '窃窃私语', '滔滔不绝', '侃侃而谈', '夸夸其谈', '信口开河', '胡言乱语', '语无伦次', '吞吞吐吐',
+    '脱口而出', '直言不讳', '苦口婆心', '循循善诱', '谆谆教诲', '耳提面命', '言传身教', '以身作则',
+    '身体力行', '事必躬亲', '大步流星', '拔刀相助', '手无寸铁', '雷厉风行', '拖泥带水', '有条不紊',
+    '井井有条', '井然有序', '按部就班', '随机应变', '见机行事', '因地制宜', '量力而行', '力所能及',
+    '各尽所能', '齐心协力', '同心协力', '众志成城', '万众一心', '团结一致', '众口一词', '各抒己见',
+    '畅所欲言', '集思广益', '群策群力', '取长补短', '双管齐下', '同舟共济', '后来居上', '先见之明',
+    '深谋远虑', '运筹帷幄', '事半功倍', '事倍功半', '徒劳无功', '前功尽弃', '半途而废', '有始有终',
+    '善始善终', '马马虎虎', '粗心大意', '尽善尽美', '完美无缺', '美中不足', '雪上加霜', '火上浇油',
+    '得不偿失', '因小失大', '舍本逐末', '本末倒置', '喧宾夺主', '光阴似箭', '日月如梭', '白驹过隙',
+    '斗转星移', '沧海桑田', '天长地久', '长年累月', '日积月累', '一朝一夕', '瞬息万变', '与日俱增',
+    '蒸蒸日上', '日新月异', '焕然一新', '面目全非', '今非昔比', '转瞬即逝', '旷日持久', '雷打不动',
+    '日复一日', '独一无二', '举世闻名', '名扬四海', '大名鼎鼎', '赫赫有名', '默默无闻', '平淡无奇',
+    '不同凡响', '出人意料', '猝不及防', '防不胜防', '无所事事', '无所不能', '无微不至', '无独有偶',
+    '无中生有', '无理取闹', '无所畏惧', '无边无际', '无穷无尽', '深入人心', '刻骨铭心', '一言九鼎',
+    '一言为定', '说一不二', '斩钉截铁', '斩草除根', '开门见山', '单刀直入', '拐弯抹角', '旁敲侧击',
+    '含沙射影', '指桑骂槐', '冷嘲热讽', '不苟言笑', '一本正经', '郑重其事', '慢条斯理', '绘声绘色',
+    '有声有色', '栩栩如生', '惟妙惟肖', '活灵活现', '不约而同', '不谋而合', '不胫而走', '不翼而飞',
+    '不解之缘', '不速之客', '义不容辞', '当仁不让', '责无旁贷', '理直气壮', '据理力争', '强词夺理',
+    '自知之明', '自食其果', '自作自受', '自欺欺人', '自相矛盾', '自吹自擂', '自高自大', '自命不凡',
+    '目中无人', '妄自尊大', '唯我独尊', '夜郎自大', '班门弄斧', '邯郸学步', '鹦鹉学舌', '生搬硬套',
+    '自由自在', '人山人海', '自言自语', '无影无踪', '不知不觉', '全心全意', '兴致勃勃', '养精蓄锐',
+    '刮目相看', '化险为夷', '千锤百炼', '半信半疑', '危在旦夕', '卷土重来', '只争朝夕', '叹为观止',
+    '吹毛求疵', '呼风唤雨', '咬文嚼字', '唇亡齿寒', '喜闻乐见', '固执己见', '四分五裂', '声情并茂',
+    '处心积虑', '大同小异', '大器晚成', '大显身手', '天马行空', '如影随形', '妙手回春', '委曲求全',
+    '威风凛凛', '守望相助', '安分守己', '家喻户晓', '对答如流', '将计就计', '小题大做', '尔虞我诈',
+    '屡见不鲜', '川流不息', '巧夺天工', '弱肉强食', '得过且过', '心猿意马', '志同道合', '念念有词',
+    '急中生智', '怨天尤人', '惊天动地', '想方设法', '战战兢兢', '所向披靡', '扑朔迷离', '执迷不悟',
+    '扬长避短', '抛砖引玉', '挑三拣四', '指手画脚', '推陈出新', '掩人耳目', '数不胜数', '旁若无人',
+    '无与伦比', '既往不咎', '时来运转', '明察秋毫', '易如反掌', '望眼欲穿', '朝三暮四', '来龙去脉',
+    '水泄不通', '沸沸扬扬', '洋洋得意', '流连忘返', '满城风雨', '甘拜下风', '画地为牢', '百无聊赖',
+    '相依为命', '真知灼见', '眼花缭乱', '祸不单行', '空穴来风', '立竿见影', '精打细算', '绝处逢生',
+    '翻山越岭', '老当益壮', '肆无忌惮', '肃然起敬', '背道而驰', '胆大心细', '自圆其说', '若隐若现',
+    '草木皆兵', '萍水相逢', '虚张声势', '蜂拥而至', '见多识广', '设身处地', '谈虎色变', '赏心悦目',
+    '走马观花', '起死回生', '趁热打铁', '跃跃欲试', '身临其境', '车水马龙', '迎刃而解', '过目不忘',
+    '近水楼台', '返老还童', '道听途说', '锦囊妙计', '闭门造车', '防微杜渐', '阳春白雪', '雾里看花',
+    '风起云涌', '马不停蹄', '高瞻远瞩', '鬼斧神工', '鱼目混珠', '鹤发童颜', '鼎力相助', '不闻不问'
+  ];
+
+  // 额外校验词典：可以猜，但不会作为每日答案
+  var EXTRA = [
+    '不亦乐乎', '不折不扣', '不慌不忙', '不紧不慢', '不声不响', '不言而喻', '不辞而别', '不足为奇',
+    '不容置疑', '不知所措', '不厌其烦', '不胜枚举', '不可一世', '不相上下', '不甘示弱', '不甘落后',
+    '严阵以待', '了如指掌', '以德报怨', '以卵击石', '以逸待劳', '众叛亲离', '优胜劣汰', '伤天害理',
+    '冠冕堂皇', '出尔反尔', '分道扬镳', '别出心裁', '别有洞天', '刻不容缓', '势不可挡', '化整为零',
+    '十全大补', '千丝万缕', '半壁江山', '危言耸听', '各奔东西', '合情合理', '同床异梦', '名不虚传',
+    '后继有人', '吹灰之力', '周而复始', '和颜悦色', '四大皆空', '坚如磐石', '墨守成规', '声名远扬',
+    '天衣无缝', '奋起直追', '如数家珍', '娓娓动听', '寥寥无几', '居安思危', '峰回路转', '平分秋色',
+    '广开言路', '得不偿失', '心有余悸', '忘乎所以', '忠言逆耳', '急功近利', '息息相通', '悔之晚矣',
+    '情有独钟', '想入非非', '成家立业', '承前启后', '投桃报李', '拍案叫绝', '掉以轻心', '放虎归山',
+    '无济于事', '星罗棋布', '望而生畏', '未雨绸缪', '杀一儆百', '李代桃僵', '浩然正气', '混为一谈',
+    '满腹狐疑', '火上眉梢', '相得益彰', '眉清目秀', '知难而退', '破镜重圆', '站不住脚', '笑里藏刀',
+    '经久不衰', '义愤填膺', '耳濡目染', '肃杀之气', '背水一战', '莫逆之交', '蜂拥而上', '血口喷人',
+    '迎头痛击', '闭月羞花', '雷声大作', '非分之想', '顺水推舟', '食不果腹', '首屈一指', '马首是瞻'
+  ];
+
+  // 每日答案池：常用成语 + 释义，每日按日期取一题，释义即谜面
+  var PUZZLES = [
+    ['一心一意', '形容做事专心，一门心思只做一件事'], ['三心二意', '形容犹豫不决或心思不专一'],
+    ['四面八方', '指各个方面或各个地方'], ['五花八门', '形容花样繁多、变化多端'],
+    ['七上八下', '形容心里慌乱不安'], ['九牛一毛', '比喻极大数量中微不足道的一部分'],
+    ['十全十美', '形容完美无缺'], ['百发百中', '形容射击或做事百次都能成功'],
+    ['千军万马', '形容人马众多、声势浩大'], ['万紫千红', '形容百花齐放、色彩艳丽'],
+    ['五光十色', '形容色彩鲜艳、花样繁多'], ['七嘴八舌', '形容人多嘴杂、议论纷纷'],
+    ['千方百计', '形容想尽各种办法'], ['一清二楚', '形容非常清楚明白'],
+    ['一模一样', '形容完全相同'], ['一目了然', '一眼就看得很清楚'],
+    ['一鸣惊人', '比喻平时默默无闻，一下子做出惊人的成绩'], ['一举两得', '做一件事得到两方面的好处'],
+    ['一石二鸟', '比喻做一件事达到两个目的'], ['一箭双雕', '原形容射箭本领高强，后比喻一举两得'],
+    ['一日千里', '形容进展极快'], ['一落千丈', '形容地位、声誉等急剧下降'],
+    ['一败涂地', '形容失败到不可收拾的地步'], ['一帆风顺', '比喻非常顺利、没有阻碍'],
+    ['一劳永逸', '辛苦一次，以后就能长久安逸'], ['一视同仁', '对人同样看待、不分厚薄'],
+    ['一如既往', '跟过去完全一样'], ['一成不变', '一经形成就不再改变'],
+    ['一丝不苟', '形容做事认真细致、毫不马虎'], ['一往无前', '形容奋勇前进、无所阻挡'],
+    ['一鼓作气', '比喻趁劲头大时一口气把事情做完'], ['一意孤行', '不听劝告，固执地按自己的想法行事'],
+    ['一厢情愿', '单方面愿意，不考虑对方'], ['一唱一和', '比喻互相配合、彼此呼应'],
+    ['两面三刀', '比喻当面一套、背后一套，挑拨是非'], ['三言两语', '形容话很少'],
+    ['三头六臂', '比喻了不起的本领'], ['三顾茅庐', '比喻诚心诚意地一再邀请'],
+    ['四海为家', '形容志在四方，到处可以为家'], ['四通八达', '形容交通便利，道路通达各方'],
+    ['五湖四海', '指全国各地，也指世界各地'], ['六神无主', '形容心慌意乱、没有主意'],
+    ['八面玲珑', '形容处事圆滑，各方面都应付周到'], ['九死一生', '形容经历极大危险而幸存'],
+    ['十万火急', '形容事情紧急到了极点'], ['万无一失', '形容非常有把握，不会出差错'],
+    ['万家灯火', '形容城市夜晚灯火通明的景象'], ['万里无云', '形容天气晴朗'],
+    ['万古长青', '比喻美好的事物永远存在'], ['千变万化', '形容变化极多'],
+    ['千辛万苦', '形容经历了很多艰难困苦'], ['千言万语', '形容话很多'],
+    ['千真万确', '形容非常真实可靠'], ['千载难逢', '形容机会极为难得'],
+    ['千钧一发', '比喻情况万分危急'], ['百折不挠', '形容意志坚强，无论受多少挫折都不退缩'],
+    ['百读不厌', '形容文章或书内容精彩，读多少遍也不厌倦'], ['百家争鸣', '比喻各种学术观点自由争论'],
+    ['百感交集', '各种感触交织在一起'], ['百战百胜', '形容战斗力强，每战必胜'],
+    ['百依百顺', '形容非常顺从'], ['半斤八两', '比喻彼此不相上下'],
+    ['十拿九稳', '形容很有把握'], ['五体投地', '比喻非常佩服'],
+    ['一网打尽', '比喻全部抓住或彻底肃清'], ['一针见血', '比喻说话直截了当、切中要害'],
+    ['一览无余', '一眼就能看全'], ['一贫如洗', '形容穷得一无所有'],
+    ['一尘不染', '形容非常干净，也比喻没有沾染坏习气'], ['一蹶不振', '比喻一遭到挫折就再也振作不起来'],
+    ['春暖花开', '形容春天温暖、百花盛开的景象'], ['鸟语花香', '形容春天的美好景象'],
+    ['山清水秀', '形容山水风景优美'], ['风和日丽', '形容天气晴朗暖和'],
+    ['月明星稀', '形容夜晚月色明亮、星星稀疏'], ['晴空万里', '形容天空晴朗、没有云彩'],
+    ['秋高气爽', '形容秋天天空晴朗、气候凉爽'], ['冰天雪地', '形容非常寒冷的景象'],
+    ['白雪皑皑', '形容白雪覆盖的景象'], ['山穷水尽', '比喻走投无路、陷入绝境'],
+    ['湖光山色', '形容山水景色秀美'], ['江山如画', '形容自然景色非常优美'],
+    ['花好月圆', '比喻美好圆满，多用于祝贺新婚'], ['花红柳绿', '形容春天艳丽多彩的景象'],
+    ['柳暗花明', '比喻在困境中出现转机或希望'], ['绿树成荫', '形容树木茂盛、遮住阳光'],
+    ['枝繁叶茂', '形容树木枝叶繁密茂盛'], ['郁郁葱葱', '形容草木茂盛、一片翠绿'],
+    ['生机勃勃', '形容充满着生命力和活力'], ['烈日炎炎', '形容夏天阳光强烈、天气炎热'],
+    ['骄阳似火', '形容太阳猛烈、天气酷热'], ['大雪纷飞', '形容下大雪的景象'],
+    ['滴水成冰', '形容天气非常寒冷'], ['寒风刺骨', '形容天气很冷、风很刺人'],
+    ['春意盎然', '形容春天的气息浓厚'], ['春色满园', '形容春天的景色充满园子'],
+    ['百花齐放', '比喻各种不同风格的事物同时出现'], ['争奇斗艳', '形容百花竞相开放、十分艳丽'],
+    ['姹紫嫣红', '形容各种花娇艳美丽'], ['五颜六色', '形容色彩繁多'],
+    ['雨过天晴', '比喻情况由坏变好'], ['风平浪静', '比喻平静无事'],
+    ['波涛汹涌', '形容波浪很大很急'], ['惊涛骇浪', '比喻险恶的环境或遭遇'],
+    ['一望无际', '形容非常辽阔，看不到边'], ['连绵起伏', '形容山峦连续不断、高低起伏'],
+    ['崇山峻岭', '形容高大险峻的山岭'], ['悬崖峭壁', '形容山势险峻'],
+    ['荒无人烟', '形容地方荒凉、没有人住'], ['人迹罕至', '形容地方偏僻、很少有人去'],
+    ['画蛇添足', '比喻多此一举，反而坏事'], ['守株待兔', '比喻死守经验、不知变通，妄想不劳而获'],
+    ['掩耳盗铃', '比喻自己欺骗自己'], ['刻舟求剑', '比喻拘泥成法、不知变通'],
+    ['亡羊补牢', '比喻出了问题及时补救'], ['井底之蛙', '比喻见识短浅的人'],
+    ['杯弓蛇影', '比喻疑神疑鬼、自相惊扰'], ['狐假虎威', '比喻依仗别人的势力欺压人'],
+    ['画龙点睛', '比喻在关键处加上一笔使内容更生动'], ['对牛弹琴', '比喻对不懂道理的人讲道理，白费口舌'],
+    ['拔苗助长', '比喻违反规律、急于求成，反而坏事'], ['叶公好龙', '比喻表面喜爱、实际并不真爱'],
+    ['鸡飞狗跳', '形容混乱不堪的样子'], ['鹤立鸡群', '比喻一个人的才能或仪表超出众人'],
+    ['龙飞凤舞', '形容书法笔势舒展活泼'], ['龙争虎斗', '形容斗争或竞赛十分激烈'],
+    ['生龙活虎', '形容活泼矫健、富有生气'], ['如虎添翼', '比喻强者又得到有力帮助，更加厉害'],
+    ['调虎离山', '比喻用计使对方离开原来的地方'], ['马到成功', '形容事情顺利，一开始就取得成功'],
+    ['万马奔腾', '形容声势浩大、进展迅速'], ['汗马功劳', '指战功，也泛指辛勤工作做出的贡献'],
+    ['老马识途', '比喻有经验的人熟悉情况、能起引导作用'], ['盲人摸象', '比喻只凭片面的了解就下结论'],
+    ['螳臂当车', '比喻不自量力'], ['蜻蜓点水', '比喻做事浮浅、不深入'],
+    ['鱼贯而入', '形容像鱼一样一个接一个地进入'], ['杀鸡取卵', '比喻贪图眼前好处而损害长远利益'],
+    ['爱屋及乌', '比喻爱一个人而连带喜爱与他有关的事物'], ['呆若木鸡', '形容因惊恐或惊讶而发愣'],
+    ['狼吞虎咽', '形容吃东西又猛又急'], ['鸡犬不宁', '形容骚扰得很厉害，连鸡狗都不得安宁'],
+    ['如鱼得水', '比喻得到与自己非常投合的人或环境'], ['浑水摸鱼', '比喻趁混乱谋取私利'],
+    ['独占鳌头', '比喻占首位或获得第一名'], ['莺歌燕舞', '形容春天景象美好，也比喻大好形势'],
+    ['黔驴技穷', '比喻有限的本领已经用完'], ['鹏程万里', '比喻前程远大'],
+    ['不耻下问', '不以向地位或学问不如自己的人请教为耻'], ['温故知新', '温习旧知识得到新的理解与体会'],
+    ['学而不厌', '学习总不感到满足'], ['循序渐进', '按照一定次序逐步深入'],
+    ['持之以恒', '长久地坚持下去'], ['锲而不舍', '比喻有恒心、有毅力，坚持不懈'],
+    ['精益求精', '已经很好了还要求更好'], ['全神贯注', '形容注意力高度集中'],
+    ['专心致志', '形容一心一意、集中精神'], ['聚精会神', '形容集中精神、专心一意'],
+    ['废寝忘食', '形容非常专心努力，顾不上睡觉吃饭'], ['夜以继日', '形容日夜不停地进行工作或学习'],
+    ['悬梁刺股', '形容刻苦学习'], ['凿壁偷光', '形容家境贫寒仍刻苦读书'],
+    ['囊萤映雪', '形容刻苦读书'], ['手不释卷', '形容勤学不倦'],
+    ['博览群书', '形容读书很多、学识渊博'], ['学富五车', '形容读书多、学问大'],
+    ['满腹经纶', '形容人很有才学和谋略'], ['才华横溢', '形容很有才华'],
+    ['出类拔萃', '形容超出同类'], ['名列前茅', '名次排在前面'],
+    ['金榜题名', '指考试被录取，也泛指获得成功'], ['功成名就', '功业建立了，名声也有了'],
+    ['名垂青史', '名字载入史册，永远流传'], ['流芳百世', '美好的名声永远流传'],
+    ['勤学好问', '勤奋学习，喜欢请教'], ['学以致用', '把学到的知识运用到实际中去'],
+    ['融会贯通', '把各方面的知识融合起来、得到全面透彻的理解'], ['举一反三', '从一件事类推而知道许多事情'],
+    ['触类旁通', '掌握了某一事物的规律就能推知同类事物'], ['孜孜不倦', '形容勤奋努力、不知疲倦'],
+    ['发人深省', '启发人深刻思考、有所醒悟'], ['兢兢业业', '形容做事小心谨慎、认真负责'],
+    ['任劳任怨', '做事不辞劳苦、不怕埋怨'], ['鞠躬尽瘁', '指不辞辛劳、竭尽全力地工作'],
+    ['呕心沥血', '形容费尽心思和精力'], ['披荆斩棘', '比喻扫除前进道路上的障碍'],
+    ['乘风破浪', '比喻排除困难、奋勇前进'], ['勇往直前', '勇敢地一直向前进'],
+    ['奋发图强', '振作精神、努力谋求强盛'], ['自强不息', '自己努力向上、永不懈怠'],
+    ['坚持不懈', '坚持到底、毫不松懈'], ['坚韧不拔', '形容意志坚强、不可动摇'],
+    ['水滴石穿', '比喻只要坚持不懈，力量虽小也能办成大事'], ['铁杵成针', '比喻只要有毅力，肯下功夫，事情就能成功'],
+    ['脚踏实地', '形容做事踏实认真'], ['稳扎稳打', '比喻有把握有步骤地做事'],
+    ['埋头苦干', '形容专心致志地刻苦工作'], ['力争上游', '努力争取先进'],
+    ['志存高远', '志向远大'], ['雄心壮志', '远大的理想和抱负'],
+    ['壮志凌云', '形容志向宏伟远大'], ['意气风发', '形容精神振奋、气概昂扬'],
+    ['朝气蓬勃', '形容充满青春的活力'], ['斗志昂扬', '形容斗争意志旺盛'],
+    ['慷慨激昂', '形容情绪激动、精神振奋'], ['义无反顾', '为了正义勇往直前、绝不退缩'],
+    ['视死如归', '形容不怕死、把死看得像回家一样'], ['大义凛然', '形容为坚持正义而神态庄严、令人敬畏'],
+    ['临危不惧', '遇到危难毫不畏惧'], ['奋不顾身', '奋勇直前、不顾个人安危'],
+    ['前赴后继', '前面的人冲上去，后面的人紧跟上来'], ['继往开来', '继承前人的事业，开辟未来的道路'],
+    ['舍己为人', '舍弃自己的利益去帮助别人'], ['助人为乐', '把帮助别人当作快乐'],
+    ['见义勇为', '看到正义的事情就勇敢地去做'], ['拾金不昧', '拾到钱财不据为己有'],
+    ['雪中送炭', '比喻在别人急需时给予帮助'], ['锦上添花', '比喻在美好的基础上再增添美好'],
+    ['乐善好施', '喜欢做善事、乐于施舍'], ['大公无私', '一心为公、毫无私心'],
+    ['克己奉公', '克制自己、一心为公'], ['刚正不阿', '刚强正直、不迎合迁就'],
+    ['两袖清风', '比喻为官清廉'], ['光明磊落', '形容心地光明、做事正大'],
+    ['表里如一', '外表和内心完全一致'], ['言行一致', '说的和做的一致'],
+    ['一诺千金', '形容说话算数、极守信用'], ['言而有信', '说话算数、守信用'],
+    ['诚心诚意', '形容非常真诚'], ['真心实意', '形容心意真诚'],
+    ['虚情假意', '假装热情，不是真心'], ['阳奉阴违', '表面上遵从，暗地里违背'],
+    ['口是心非', '嘴上说的和心里想的不一致'], ['见利忘义', '见到利益就忘了道义'],
+    ['背信弃义', '违背诺言、抛弃道义'], ['忘恩负义', '忘记别人的恩情、做出对不起人的事'],
+    ['恩将仇报', '用仇恨报答恩惠'], ['过河拆桥', '比喻达到目的后就抛弃帮助过自己的人'],
+    ['自私自利', '只为个人利益打算'], ['损人利己', '损害别人来使自己得到好处'],
+    ['斤斤计较', '形容过分计较琐碎小事'], ['宽宏大量', '形容胸怀宽广、度量大'],
+    ['善解人意', '善于理解别人的心意'], ['通情达理', '说话做事合情合理'],
+    ['心花怒放', '形容内心非常高兴'], ['眉飞色舞', '形容非常高兴得意的神情'],
+    ['手忙脚乱', '形容做事慌张、没有条理'], ['目瞪口呆', '形容因惊讶或害怕而发愣'],
+    ['口若悬河', '形容能说会道、滔滔不绝'], ['妙语连珠', '形容说话风趣、精彩纷呈'],
+    ['兴高采烈', '形容兴致高、情绪热烈'], ['欢天喜地', '形容非常欢喜'],
+    ['喜出望外', '遇到意外的喜事而特别高兴'], ['喜气洋洋', '形容充满欢喜的气氛'],
+    ['心旷神怡', '心境开阔、精神愉快'], ['喜笑颜开', '形容心里高兴、满面笑容'],
+    ['眉开眼笑', '形容高兴愉快的样子'], ['笑逐颜开', '形容笑得十分开心'],
+    ['得意洋洋', '形容非常得意、神气十足'], ['垂头丧气', '形容失望懊丧、精神不振'],
+    ['无精打采', '形容没有精神、提不起劲'], ['闷闷不乐', '心里不舒畅、不高兴'],
+    ['愁眉苦脸', '形容愁苦的神色'], ['忧心忡忡', '形容忧愁不安的样子'],
+    ['心急如焚', '形容心里急得像火烧一样'], ['坐立不安', '形容心神不安的样子'],
+    ['忐忑不安', '形容心神不定、非常不安'], ['提心吊胆', '形容十分担心或害怕'],
+    ['胆战心惊', '形容非常害怕'], ['惊慌失措', '因慌张而不知怎么办'],
+    ['大惊失色', '形容非常吃惊、脸色都变了'], ['面红耳赤', '形容因激动或羞愧而脸色发红'],
+    ['恼羞成怒', '因羞愧恼恨而发怒'], ['怒气冲冲', '形容非常生气的样子'],
+    ['火冒三丈', '形容非常愤怒'], ['暴跳如雷', '形容又急又怒、大发脾气的样子'],
+    ['心平气和', '心情平静、态度温和'], ['平心静气', '心情平和、冷静'],
+    ['镇定自若', '遇到紧急情况沉着镇定'], ['若无其事', '装作没有发生过什么事'],
+    ['满不在乎', '完全不放在心上'], ['不屑一顾', '认为不值得一看，形容非常轻视'],
+    ['爱不释手', '喜爱得舍不得放下'], ['恋恋不舍', '形容非常留恋、舍不得离开'],
+    ['依依不舍', '形容舍不得离开'], ['念念不忘', '牢牢记在心里、时刻不忘'],
+    ['记忆犹新', '过去的事情记得很清楚，就像刚发生一样'], ['历历在目', '过去的情景清清楚楚地出现在眼前'],
+    ['深思熟虑', '反复深入地考虑'], ['冥思苦想', '绞尽脑汁、苦苦思索'],
+    ['绞尽脑汁', '形容费尽心思'], ['恍然大悟', '一下子完全明白过来'],
+    ['茅塞顿开', '形容一下子想通了、明白了'], ['心领神会', '不用明说就能领会对方的意思'],
+    ['心照不宣', '彼此心里明白、不必明说'], ['三思而行', '反复考虑后再行动'],
+    ['当机立断', '抓住时机、立刻做出决断'], ['犹豫不决', '拿不定主意'],
+    ['优柔寡断', '形容做事犹豫、缺乏决断'], ['瞻前顾后', '形容做事谨慎，也形容顾虑太多、犹豫不决']
+  ];
+
+  var DICT = {};
+  ANSWERS.concat(EXTRA).forEach(function (w) { DICT[w] = true; });
+
+  var board = document.getElementById('board');
+  var guessInput = document.getElementById('guessInput');
+  var submitBtn = document.getElementById('submitBtn');
+  var msgEl = document.getElementById('msg');
+  var clueText = document.getElementById('clueText');
+  var doneBox = document.getElementById('doneBox');
+  var doneText = document.getElementById('doneText');
+  var answerText = document.getElementById('answerText');
+  var shareBtn = document.getElementById('shareBtn');
+  var statStreak = document.getElementById('statStreak');
+  var statPlayed = document.getElementById('statPlayed');
+  var statRate = document.getElementById('statRate');
+  var msgTimer = null;
+
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+
+  function todayStr() {
+    var d = new Date();
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+  }
+
+  function yesterdayStr() {
+    var d = new Date();
+    d.setDate(d.getDate() - 1);
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+  }
+
+  function dailyIndex(dateStr, n) {
+    var h = 0;
+    for (var i = 0; i < dateStr.length; i++) {
+      h = (h * 31 + dateStr.charCodeAt(i)) >>> 0;
+    }
+    return h % n;
+  }
+
+  var puzzle = PUZZLES[dailyIndex(todayStr(), PUZZLES.length)];
+  var answer = puzzle[0];
+  var clue = puzzle[1];
+
+  function loadJSON(key, fallback) {
+    try {
+      var raw = JSON.parse(localStorage.getItem(key) || 'null');
+      if (raw && typeof raw === 'object') return raw;
+    } catch (e) { /* 忽略损坏数据 */ }
+    return fallback;
+  }
+
+  function saveJSON(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* 忽略写入失败 */ }
+  }
+
+  var progress = loadJSON(PROGRESS_KEY, null);
+  if (!progress || progress.date !== todayStr() || !Array.isArray(progress.guesses)) {
+    progress = { date: todayStr(), guesses: [] };
+  }
+
+  var stats = loadJSON(STATS_KEY, null);
+  if (!stats || typeof stats.played !== 'number') {
+    stats = { played: 0, wins: 0, streak: 0, lastDate: '' };
+  }
+
+  function saveProgress() { saveJSON(PROGRESS_KEY, progress); }
+  function saveStats() { saveJSON(STATS_KEY, stats); }
+
+  function won() {
+    return progress.guesses.indexOf(answer) !== -1;
+  }
+
+  function finished() {
+    return won() || progress.guesses.length >= MAX_TRIES;
+  }
+
+  // 标准 Wordle 判定：先标绿，再按剩余字数标黄
+  function evaluate(guess) {
+    var result = [0, 0, 0, 0];
+    var counts = {};
+    for (var i = 0; i < 4; i++) {
+      if (guess[i] === answer[i]) result[i] = 2;
+      else counts[answer[i]] = (counts[answer[i]] || 0) + 1;
+    }
+    for (var j = 0; j < 4; j++) {
+      if (result[j] === 2) continue;
+      var ch = guess[j];
+      if (counts[ch] > 0) {
+        result[j] = 1;
+        counts[ch]--;
+      }
+    }
+    return result;
+  }
+
+  function showMsg(text) {
+    msgEl.textContent = text;
+    window.clearTimeout(msgTimer);
+    if (text) msgTimer = window.setTimeout(function () { msgEl.textContent = ''; }, 2600);
+  }
+
+  function renderStats() {
+    statStreak.textContent = stats.streak;
+    statPlayed.textContent = stats.played;
+    statRate.textContent = stats.played > 0 ? Math.round((stats.wins / stats.played) * 100) + '%' : '—';
+  }
+
+  function renderBoard() {
+    var frag = document.createDocumentFragment();
+    for (var r = 0; r < MAX_TRIES; r++) {
+      var rowEl = document.createElement('div');
+      rowEl.className = 'b-row';
+      var guess = progress.guesses[r];
+      var isCurrent = (r === progress.guesses.length && !finished());
+      var ev = guess ? evaluate(guess) : null;
+      var chars = guess || (isCurrent ? guessInput.value.slice(0, 4) : '');
+      for (var c = 0; c < 4; c++) {
+        var cell = document.createElement('div');
+        cell.className = 'b-cell';
+        if (ev) cell.classList.add('st' + ev[c]);
+        if (isCurrent) cell.classList.add('current');
+        cell.textContent = chars[c] || '';
+        rowEl.appendChild(cell);
+      }
+      frag.appendChild(rowEl);
+    }
+    board.replaceChildren(frag);
+  }
+
+  // 每天只计一次成绩：progress.scored 兜底，刷新或重复调用都不会重复累加
+  function finish(w) {
+    if (progress.scored) return;
+    progress.scored = true;
+    saveProgress();
+    stats.played++;
+    if (w) {
+      stats.wins++;
+      stats.streak = stats.lastDate === yesterdayStr() ? stats.streak + 1 : 1;
+    } else {
+      stats.streak = 0;
+    }
+    stats.lastDate = todayStr();
+    saveStats();
+    renderStats();
+  }
+
+  function renderDone() {
+    if (!finished()) return;
+    doneBox.hidden = false;
+    guessInput.disabled = true;
+    submitBtn.disabled = true;
+    answerText.textContent = answer;
+    if (won()) {
+      doneText.textContent = '猜中了！用了 ' + progress.guesses.length + ' 次';
+      doneText.className = 'done-text win';
+    } else {
+      doneText.textContent = '很遗憾，六次机会用完了';
+      doneText.className = 'done-text lose';
+    }
+  }
+
+  function submitGuess() {
+    if (finished()) return;
+    var word = guessInput.value.trim();
+    if (!/^[\u4e00-\u9fa5]{4}$/.test(word)) {
+      showMsg('请输入四个汉字');
+      return;
+    }
+    if (!DICT[word]) {
+      showMsg('词典里没有这个成语，换一个试试');
+      return;
+    }
+    if (progress.guesses.indexOf(word) !== -1) {
+      showMsg('这个成语已经猜过了');
+      return;
+    }
+    progress.guesses.push(word);
+    saveProgress();
+    showMsg('');
+    guessInput.value = '';
+    renderBoard();
+    renderDone();
+    if (won()) {
+      finish(true);
+      if (progress.guesses.length === 1) showMsg('一击命中！');
+    } else if (progress.guesses.length >= MAX_TRIES) {
+      finish(false);
+    }
+    guessInput.focus();
+  }
+
+  function shareText() {
+    var lines = ['猜成语 ' + progress.date];
+    progress.guesses.forEach(function (g) {
+      var ev = evaluate(g);
+      lines.push(ev.map(function (s) {
+        return s === 2 ? '🟩' : (s === 1 ? '🟨' : '⬛');
+      }).join(''));
+    });
+    lines.push(won() ? progress.guesses.length + '/6' : 'X/6');
+    return lines.join('\n');
+  }
+
+  function copyShare() {
+    var text = shareText();
+    function fallback() {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      ta.remove();
+      showMsg(ok ? '成绩已复制，去分享吧' : '复制失败，请手动复制');
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () {
+        showMsg('成绩已复制，去分享吧');
+      }, fallback);
+    } else {
+      fallback();
+    }
+  }
+
+  submitBtn.addEventListener('click', submitGuess);
+  guessInput.addEventListener('input', function () {
+    if (!finished()) renderBoard();
+  });
+  guessInput.addEventListener('keydown', function (event) {
+    if (event.key === 'Enter' && !event.isComposing) {
+      event.preventDefault();
+      submitGuess();
+    }
+  });
+  shareBtn.addEventListener('click', copyShare);
+
+  // 页面开着跨天时重载，切到新一天的题
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden && progress.date !== todayStr()) location.reload();
+  });
+
+  clueText.textContent = clue;
+  renderStats();
+  renderBoard();
+  renderDone();
+})();
+</script>
+</body>
+</html>
