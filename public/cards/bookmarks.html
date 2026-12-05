@@ -61,8 +61,8 @@
     padding: 14px;
     margin-bottom: 12px;
   }
-  h2 { margin: 0 0 10px; font-size: 14px; font-weight: 600; }
-  .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  h2 { margin: 0 0 10px; font-size: 14px; font-weight: 600; white-space: nowrap; }
+  .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
   .panel-head h2 { margin-bottom: 10px; }
   .panel-actions { display: flex; gap: 6px; margin-bottom: 10px; }
   .ghost {
@@ -70,6 +70,7 @@
     border: 1px solid var(--border); border-radius: 8px;
     background: transparent; color: var(--muted);
     font-family: inherit; font-size: 12px; cursor: pointer;
+    white-space: nowrap;
   }
   .ghost:hover { color: var(--accent); border-color: var(--accent); }
   .ghost.armed { color: var(--danger); border-color: var(--danger); }
@@ -142,23 +143,42 @@
     gap: 6px; margin-bottom: 8px;
   }
   .folder-card {
-    display: flex; align-items: center; justify-content: space-between; gap: 6px;
-    padding: 8px 10px;
+    display: flex; align-items: center; gap: 2px;
+    padding: 8px 6px 8px 10px;
     border: 1px solid var(--border); border-radius: 10px;
-    background: var(--surface-2); color: var(--text);
-    font-family: inherit; font-size: 12px; text-align: left; cursor: pointer;
+    background: var(--surface-2);
   }
   .folder-card:hover { border-color: var(--accent); }
   .folder-card:hover .fc-count { color: var(--accent); }
+  .fc-enter {
+    flex: 1; min-width: 0;
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    padding: 0; border: 0; background: none; color: var(--text);
+    font-family: inherit; font-size: 12px; text-align: left; cursor: pointer;
+  }
+  .fc-move {
+    flex: none; width: 22px; height: 22px; padding: 0;
+    border: 0; border-radius: 5px;
+    background: transparent; color: var(--muted);
+    font-family: inherit; font-size: 11px; line-height: 1; cursor: pointer;
+  }
+  .fc-move:hover { color: var(--accent); background: var(--accent-soft); }
   .fc-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .fc-count { flex: none; font-size: 11px; color: var(--muted); }
   .view-info { margin: 0 0 8px; font-size: 12px; color: var(--muted); line-height: 1.6; }
   .pager { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 8px; }
   .page-info { font-size: 12px; color: var(--muted); }
   .bk-row {
+    position: relative;
     display: flex; align-items: flex-start; gap: 8px;
     padding: 8px 10px; margin-bottom: 6px;
     border: 1px solid var(--border); border-radius: 10px;
+  }
+  .bk-row.has-check { padding-left: 34px; }
+  .bk-check {
+    position: absolute; left: 10px; top: 12px;
+    width: 18px; height: 18px; margin: 0;
+    accent-color: var(--accent); cursor: pointer;
   }
   .bk-main { flex: 1 1 auto; min-width: 0; }
   .bk-title {
@@ -194,6 +214,65 @@
   mark { background: var(--accent-soft); color: var(--accent); border-radius: 3px; padding: 0 1px; }
   .empty-tip { margin: 4px 0 0; text-align: center; font-size: 12px; line-height: 1.6; color: var(--muted); }
   .note { margin: 8px 0 0; font-size: 11px; line-height: 1.7; color: var(--muted); }
+  /* 选择模式操作条 */
+  .sel-bar {
+    position: sticky; top: 8px; z-index: 6;
+    margin: 0 0 8px; padding: 8px;
+    border: 1px solid var(--accent); border-radius: 12px;
+    background: var(--surface); box-shadow: var(--shadow);
+  }
+  .sel-row1 { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+  .sel-count { flex: 1; font-size: 12px; font-weight: 600; color: var(--accent); }
+  .sel-bar .btn { height: 38px; font-size: 13px; }
+  /* 移动弹层 */
+  .ovl {
+    position: fixed; inset: 0; z-index: 40;
+    display: flex; align-items: center; justify-content: center;
+    padding: 16px;
+    background: rgba(2, 6, 23, .5);
+  }
+  .sheet {
+    width: 100%; max-width: 460px; max-height: 78vh;
+    display: flex; flex-direction: column;
+    padding: 14px;
+    background: var(--surface);
+    border: 1px solid var(--border); border-radius: 16px;
+    box-shadow: var(--shadow);
+  }
+  .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+  .sheet-head h3 { margin: 0; font-size: 14px; font-weight: 600; }
+  .move-body { flex: 1; min-height: 0; overflow-y: auto; }
+  .folder-card.blocked { opacity: .45; }
+  .folder-card.blocked:hover { border-color: var(--border); }
+  .sheet-foot { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+  .new-folder-row { display: flex; gap: 6px; }
+  .new-folder-row input {
+    flex: 1; min-width: 0; height: 38px; padding: 0 10px;
+    border: 1px solid var(--border); border-radius: 10px;
+    background: var(--surface-2); color: var(--text);
+    font-family: inherit; font-size: 13px;
+  }
+  .new-folder-row .ghost { flex: none; width: 42px; height: 38px; }
+  @media (max-width: 430px) {
+    .ovl { align-items: flex-end; padding: 0; }
+    .sheet { max-height: 84vh; border-radius: 16px 16px 0 0; padding-bottom: 20px; }
+  }
+  /* 撤销提示 */
+  .undo-tip {
+    position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
+    z-index: 50;
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 14px;
+    border: 1px solid var(--border); border-radius: 999px;
+    background: var(--surface); color: var(--text);
+    box-shadow: var(--shadow);
+    font-size: 12px; white-space: nowrap;
+  }
+  .undo-tip button {
+    padding: 0; border: 0; background: none;
+    color: var(--accent); font-family: inherit; font-size: 12px; font-weight: 600;
+    cursor: pointer;
+  }
   .hint { margin: 14px 0 0; text-align: center; font-size: 12px; line-height: 1.6; color: var(--muted); }
   @media (max-width: 430px) {
     /* 窄屏下状态与文件夹标签换到第二行，避免被截成单字 */
@@ -208,7 +287,7 @@
 <main class="app">
   <header class="head">
     <h1>书签整理</h1>
-    <p>合并去重 · 文件夹浏览 · 死链检测 · 数据只保存在这台设备</p>
+    <p>合并去重 · 浏览整理 · 死链检测 · 数据只保存在这台设备</p>
   </header>
 
   <section class="panel" aria-label="导入书签">
@@ -232,11 +311,20 @@
     <div class="panel-head">
       <h2>书签</h2>
       <div class="panel-actions">
+        <button class="ghost" id="selectBtn" type="button" disabled>选择</button>
         <button class="ghost" id="exportBtn" type="button">导出 HTML</button>
         <button class="ghost" id="clearBtn" type="button">清空</button>
       </div>
     </div>
     <p class="stats" id="stats">共 0 条</p>
+    <div class="sel-bar" id="selBar" hidden>
+      <div class="sel-row1">
+        <span class="sel-count" id="selCount">已选 0 条</span>
+        <button class="ghost" id="selAllPageBtn" type="button">全选本页</button>
+        <button class="ghost" id="selCancelBtn" type="button">取消</button>
+      </div>
+      <button class="btn" id="selMoveBtn" type="button" disabled>移动到…</button>
+    </div>
     <input class="search" id="searchInput" type="search" placeholder="搜索标题、网址或文件夹" aria-label="搜索书签">
     <nav class="crumbs" id="crumbs" aria-label="文件夹路径"></nav>
     <div class="folders" id="folders"></div>
@@ -271,6 +359,32 @@
 
   <p class="hint" id="hint">单文件页面，可下载到本地离线使用。<br>书签只保存在本机浏览器，不会上传。</p>
 </main>
+
+<div class="ovl" id="moveOvl" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="moveTitle">
+    <div class="sheet-head">
+      <h3 id="moveTitle">移动书签到…</h3>
+      <button class="bk-del" id="moveCloseBtn" type="button" aria-label="关闭">×</button>
+    </div>
+    <div class="move-body">
+      <nav class="crumbs" id="moveCrumbs" aria-label="目标文件夹路径"></nav>
+      <div class="folders" id="moveFolders"></div>
+      <p class="view-info" id="moveInfo"></p>
+    </div>
+    <div class="sheet-foot">
+      <div class="new-folder-row">
+        <input id="newFolderInput" type="text" placeholder="或输入新文件夹名称，直接移动进去" maxlength="80">
+        <button class="ghost" id="newFolderMoveBtn" type="button" aria-label="移动到新建文件夹">＋</button>
+      </div>
+      <button class="btn" id="moveHereBtn" type="button">移动到当前位置</button>
+    </div>
+  </div>
+</div>
+
+<div class="undo-tip" id="undoTip" hidden>
+  <span id="undoTipText"></span>
+  <button id="undoBtn" type="button">撤销</button>
+</div>
 
 <script>
 (function () {
@@ -311,6 +425,24 @@
   var checkScope = document.getElementById('checkScope');
   var abnormalBtn = document.getElementById('abnormalBtn');
   var clearCheckBtn = document.getElementById('clearCheckBtn');
+  var selectBtn = document.getElementById('selectBtn');
+  var selBar = document.getElementById('selBar');
+  var selCount = document.getElementById('selCount');
+  var selAllPageBtn = document.getElementById('selAllPageBtn');
+  var selCancelBtn = document.getElementById('selCancelBtn');
+  var selMoveBtn = document.getElementById('selMoveBtn');
+  var moveOvl = document.getElementById('moveOvl');
+  var moveTitle = document.getElementById('moveTitle');
+  var moveCloseBtn = document.getElementById('moveCloseBtn');
+  var moveCrumbs = document.getElementById('moveCrumbs');
+  var moveFolders = document.getElementById('moveFolders');
+  var moveInfo = document.getElementById('moveInfo');
+  var newFolderInput = document.getElementById('newFolderInput');
+  var newFolderMoveBtn = document.getElementById('newFolderMoveBtn');
+  var moveHereBtn = document.getElementById('moveHereBtn');
+  var undoTip = document.getElementById('undoTip');
+  var undoTipText = document.getElementById('undoTipText');
+  var undoBtn = document.getElementById('undoBtn');
   var hintEl = document.getElementById('hint');
   var hintHTML = hintEl.innerHTML;
   var hintTimer = null;
@@ -328,6 +460,13 @@
   var clearCheckArmed = false;
   var clearCheckTimer = null;
   var checksSaveTimer = null;
+  var selecting = false;
+  var selectedIds = Object.create(null);
+  var currentPageItems = [];
+  var moveTarget = null;
+  var movePath = [];
+  var undoState = null;
+  var undoTimer = null;
 
   function pad2(n) { return String(n).padStart(2, '0'); }
 
@@ -695,10 +834,13 @@
     });
     foldersEl.hidden = false;
     entries.forEach(function (entry) {
-      var btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'folder-card';
-      btn.setAttribute('aria-label', '进入文件夹 ' + entry.name + '，共 ' + entry.total + ' 条');
+      // 卡片由「进入」和「移动」两个按钮组成（button 不能嵌套）
+      var card = document.createElement('div');
+      card.className = 'folder-card';
+      var enter = document.createElement('button');
+      enter.type = 'button';
+      enter.className = 'fc-enter';
+      enter.setAttribute('aria-label', '进入文件夹 ' + entry.name + '，共 ' + entry.total + ' 条');
       var name = document.createElement('span');
       name.className = 'fc-name';
       name.textContent = entry.name;
@@ -706,10 +848,21 @@
       var count = document.createElement('span');
       count.className = 'fc-count';
       count.textContent = entry.total + ' 条';
-      btn.appendChild(name);
-      btn.appendChild(count);
-      btn.addEventListener('click', function () { enterFolder(entry.path); });
-      foldersEl.appendChild(btn);
+      enter.appendChild(name);
+      enter.appendChild(count);
+      enter.addEventListener('click', function () { enterFolder(entry.path); });
+      card.appendChild(enter);
+      if (entry.path[0] !== null) {
+        var mv = document.createElement('button');
+        mv.type = 'button';
+        mv.className = 'fc-move';
+        mv.textContent = '移';
+        mv.title = '移动文件夹「' + entry.name + '」';
+        mv.setAttribute('aria-label', '移动文件夹 ' + entry.name);
+        mv.addEventListener('click', function () { openMoveDialog('folder', entry.path); });
+        card.appendChild(mv);
+      }
+      foldersEl.appendChild(card);
     });
   }
 
@@ -751,9 +904,23 @@
 
   function buildRow(it) {
     var row = document.createElement('div');
-    row.className = 'bk-row';
+    row.className = 'bk-row' + (selecting ? ' has-check' : '');
     row.setAttribute('data-id', it.id);
     var terms = queryTerms();
+
+    if (selecting) {
+      var check = document.createElement('input');
+      check.type = 'checkbox';
+      check.className = 'bk-check';
+      check.checked = !!selectedIds[it.id];
+      check.setAttribute('aria-label', '选择 ' + it.title);
+      check.addEventListener('change', function () {
+        if (check.checked) selectedIds[it.id] = true;
+        else delete selectedIds[it.id];
+        renderSelectBar();
+      });
+      row.appendChild(check);
+    }
 
     var main = document.createElement('div');
     main.className = 'bk-main';
@@ -911,14 +1078,16 @@
     if (view.page > pageCount) view.page = pageCount;
     if (view.page < 1) view.page = 1;
     var start = (view.page - 1) * PAGE_SIZE;
+    currentPageItems = list.slice(start, start + PAGE_SIZE);
     var frag = document.createDocumentFragment();
-    list.slice(start, start + PAGE_SIZE).forEach(function (it) { frag.appendChild(buildRow(it)); });
+    currentPageItems.forEach(function (it) { frag.appendChild(buildRow(it)); });
     listEl.replaceChildren(frag);
     renderViewInfo(resolved.node, resolved.path);
     renderPager(list.length, pageCount);
     updateEmptyTip(list.length, q);
     renderStats(list.length);
     renderAbnormalBtn();
+    renderSelectBar();
   }
 
   // 空列表提示：区分「没有书签」「搜索无结果」「筛选后为空」
@@ -1145,6 +1314,268 @@
     checkMsg.textContent = '已清除全部检测结果。';
   }
 
+  /* ---------- 选择与移动 ---------- */
+
+  function pathsEqual(a, b) {
+    if (a.length !== b.length) return false;
+    for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+    return true;
+  }
+
+  // pathArr 等于 parent 或以 parent 为前缀
+  function isUnder(pathArr, parent) {
+    if (pathArr.length < parent.length) return false;
+    for (var i = 0; i < parent.length; i++) if (pathArr[i] !== parent[i]) return false;
+    return true;
+  }
+
+  function selectedCount() {
+    return Object.keys(selectedIds).length;
+  }
+
+  function renderSelectBar() {
+    selBar.hidden = !selecting;
+    selectBtn.disabled = !items.length;
+    selectBtn.textContent = selecting ? '退出选择' : '选择';
+    selectBtn.classList.toggle('active', selecting);
+    if (!selecting) return;
+    selCount.textContent = '已选 ' + selectedCount() + ' 条';
+    selMoveBtn.disabled = selectedCount() === 0;
+  }
+
+  function enterSelectMode() {
+    selecting = true;
+    selectedIds = Object.create(null);
+    renderList();
+  }
+
+  function exitSelectMode() {
+    selecting = false;
+    selectedIds = Object.create(null);
+    renderList();
+  }
+
+  // 全选/取消全选当前页
+  function onSelAllPage() {
+    if (!currentPageItems.length) return;
+    var all = currentPageItems.every(function (it) { return selectedIds[it.id]; });
+    currentPageItems.forEach(function (it) {
+      if (all) delete selectedIds[it.id];
+      else selectedIds[it.id] = true;
+    });
+    renderList();
+  }
+
+  function openMoveDialog(kind, payload) {
+    moveTarget = kind === 'folder'
+      ? { kind: 'folder', path: payload.slice() }
+      : { kind: 'items', ids: payload.slice() };
+    movePath = [];
+    newFolderInput.value = '';
+    renderMoveDialog();
+    moveOvl.hidden = false;
+    moveCloseBtn.focus();
+  }
+
+  function closeMoveDialog() {
+    if (moveOvl.hidden) return;
+    moveOvl.hidden = true;
+    moveTarget = null;
+  }
+
+  // 文件夹移动时，自身及其子文件夹不能作为目标
+  function isBlockedTarget(pathArr) {
+    if (!moveTarget || moveTarget.kind !== 'folder') return false;
+    return isUnder(pathArr, moveTarget.path);
+  }
+
+  function renderMoveDialog() {
+    if (!moveTarget) return;
+    var tree = buildTree();
+    var node = tree;
+    var valid = [];
+    for (var i = 0; i < movePath.length; i++) {
+      var next = node.children[movePath[i]];
+      if (!next) break;
+      node = next;
+      valid.push(movePath[i]);
+    }
+    movePath = valid;
+
+    moveTitle.textContent = moveTarget.kind === 'folder'
+      ? '移动文件夹「' + moveTarget.path[moveTarget.path.length - 1] + '」'
+      : '移动 ' + moveTarget.ids.length + ' 条书签';
+
+    // 面包屑
+    moveCrumbs.replaceChildren();
+    function addCrumb(label, target, current) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'crumb' + (current ? ' current' : '');
+      btn.textContent = label;
+      if (!current) {
+        btn.addEventListener('click', function () {
+          movePath = target.slice();
+          renderMoveDialog();
+        });
+      }
+      moveCrumbs.appendChild(btn);
+    }
+    addCrumb('根目录', [], movePath.length === 0);
+    for (var j = 0; j < movePath.length; j++) {
+      var sep = document.createElement('span');
+      sep.className = 'crumb-sep';
+      sep.textContent = '/';
+      moveCrumbs.appendChild(sep);
+      addCrumb(movePath[j], movePath.slice(0, j + 1), j === movePath.length - 1);
+    }
+
+    // 子文件夹卡片
+    moveFolders.replaceChildren();
+    var names = node.childOrder.slice().sort(function (a, b) {
+      return node.children[b].total - node.children[a].total || a.localeCompare(b, 'zh-CN', { numeric: true });
+    });
+    names.forEach(function (name) {
+      var childPath = movePath.concat(name);
+      var blocked = isBlockedTarget(childPath);
+      var card = document.createElement('div');
+      card.className = 'folder-card' + (blocked ? ' blocked' : '');
+      var enter = document.createElement('button');
+      enter.type = 'button';
+      enter.className = 'fc-enter';
+      enter.setAttribute('aria-label', '进入文件夹 ' + name + '，共 ' + node.children[name].total + ' 条');
+      if (blocked) {
+        enter.disabled = true;
+        enter.title = '不能移动到自己或自己的子文件夹内';
+      } else {
+        enter.addEventListener('click', function () {
+          movePath = childPath;
+          renderMoveDialog();
+        });
+      }
+      var nm = document.createElement('span');
+      nm.className = 'fc-name';
+      nm.textContent = name;
+      var ct = document.createElement('span');
+      ct.className = 'fc-count';
+      ct.textContent = node.children[name].total + ' 条';
+      enter.appendChild(nm);
+      enter.appendChild(ct);
+      card.appendChild(enter);
+      moveFolders.appendChild(card);
+    });
+    moveFolders.hidden = !names.length;
+    moveInfo.textContent = names.length ? '进入子文件夹可选择更深的位置。' : '这里没有子文件夹，可以直接移动到当前位置。';
+
+    // 主按钮
+    if (moveTarget.kind === 'folder' && pathsEqual(movePath, moveTarget.path.slice(0, -1))) {
+      moveHereBtn.textContent = '已在该文件夹的原位置';
+      moveHereBtn.disabled = true;
+    } else if (isBlockedTarget(movePath)) {
+      moveHereBtn.textContent = '不能移动到自身或自己的子文件夹内';
+      moveHereBtn.disabled = true;
+    } else {
+      moveHereBtn.textContent = movePath.length
+        ? '移动到「' + movePath[movePath.length - 1] + '」'
+        : '移动到根目录';
+      moveHereBtn.disabled = false;
+    }
+  }
+
+  function performMove(targetPath) {
+    if (!moveTarget) return;
+    if (moveTarget.kind === 'folder') {
+      var from = moveTarget.path;
+      // 不能移动到自身内部，也不能原地不动
+      if (isUnder(targetPath, from) || pathsEqual(targetPath, from.slice(0, -1))) return;
+      var last = from[from.length - 1];
+      var dest = targetPath.concat(last);
+      var moved = 0;
+      items.forEach(function (it) {
+        if (isUnder(it.folder, from)) {
+          it.folder = dest.concat(it.folder.slice(from.length));
+          moved++;
+        }
+      });
+      moveTarget = null;
+      closeMoveDialog();
+      persistItems();
+      searchInput.value = '';
+      view.path = targetPath.slice();
+      view.page = 1;
+      renderList();
+      undoState = { kind: 'folder', from: from, to: dest };
+      showUndoToast('已移动文件夹「' + last + '」，' + moved + ' 条书签');
+    } else {
+      var ids = moveTarget.ids;
+      var changes = [];
+      ids.forEach(function (id) {
+        for (var i = 0; i < items.length; i++) {
+          if (items[i].id === id) {
+            if (!pathsEqual(items[i].folder, targetPath)) {
+              changes.push({ id: id, folder: items[i].folder });
+              items[i].folder = targetPath.slice();
+            }
+            break;
+          }
+        }
+      });
+      moveTarget = null;
+      closeMoveDialog();
+      if (!changes.length) {
+        showHint('选中的书签已在该文件夹');
+        return;
+      }
+      undoState = { kind: 'items', changes: changes };
+      persistItems();
+      var where = targetPath.length ? '「' + targetPath[targetPath.length - 1] + '」' : '根目录';
+      exitSelectMode();
+      showUndoToast('已移动 ' + changes.length + ' 条到' + where);
+    }
+  }
+
+  function hideUndoToast() {
+    undoTip.hidden = true;
+    window.clearTimeout(undoTimer);
+    undoTimer = null;
+  }
+
+  function showUndoToast(msg) {
+    undoTipText.textContent = msg;
+    undoTip.hidden = false;
+    window.clearTimeout(undoTimer);
+    undoTimer = window.setTimeout(function () {
+      undoTip.hidden = true;
+      undoState = null;
+    }, 6000);
+  }
+
+  function undoMove() {
+    if (!undoState) return;
+    var u = undoState;
+    undoState = null;
+    hideUndoToast();
+    if (u.kind === 'folder') {
+      items.forEach(function (it) {
+        if (isUnder(it.folder, u.to)) {
+          it.folder = u.from.concat(it.folder.slice(u.to.length));
+        }
+      });
+    } else {
+      u.changes.forEach(function (ch) {
+        for (var i = 0; i < items.length; i++) {
+          if (items[i].id === ch.id) {
+            items[i].folder = ch.folder;
+            break;
+          }
+        }
+      });
+    }
+    persistItems();
+    renderList();
+    showHint('已撤销移动');
+  }
+
   /* ---------- 导出 ---------- */
 
   function escapeText(s) {
@@ -1239,6 +1670,8 @@
       abortAllChecks();
     }
     resetClearCheckConfirm();
+    selecting = false;
+    selectedIds = Object.create(null);
     items = [];
     checkResults = Object.create(null);
     saveChecks();
@@ -1313,6 +1746,44 @@
   checkBtn.addEventListener('click', onCheckClick);
   abnormalBtn.addEventListener('click', onAbnormalClick);
   clearCheckBtn.addEventListener('click', onClearCheckClick);
+  selectBtn.addEventListener('click', function () {
+    if (selecting) exitSelectMode();
+    else enterSelectMode();
+  });
+  selCancelBtn.addEventListener('click', exitSelectMode);
+  selAllPageBtn.addEventListener('click', onSelAllPage);
+  selMoveBtn.addEventListener('click', function () {
+    var ids = Object.keys(selectedIds);
+    if (ids.length) openMoveDialog('items', ids);
+  });
+  moveCloseBtn.addEventListener('click', closeMoveDialog);
+  moveHereBtn.addEventListener('click', function () { performMove(movePath.slice()); });
+  newFolderMoveBtn.addEventListener('click', function () {
+    var name = newFolderInput.value.trim().slice(0, MAX_FOLDER);
+    if (!name) {
+      newFolderInput.focus();
+      return;
+    }
+    var target = movePath.concat(name);
+    if (isBlockedTarget(target)) {
+      showHint('不能移动到自己内部');
+      return;
+    }
+    performMove(target);
+  });
+  newFolderInput.addEventListener('keydown', function (event) {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      newFolderMoveBtn.click();
+    }
+  });
+  moveOvl.addEventListener('click', function (event) {
+    if (event.target === moveOvl) closeMoveDialog();
+  });
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape' && !moveOvl.hidden) closeMoveDialog();
+  });
+  undoBtn.addEventListener('click', undoMove);
 
   renderImportPanel();
   renderCheckSummary();
