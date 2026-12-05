@@ -146,20 +146,6 @@
     <div class="meta"><span id="tz">—</span> · <span id="localNow">—</span></div>
   </section>
 
-  <section class="panel" aria-label="时间戳转日期">
-    <h2>时间戳 → 日期</h2>
-    <div class="inline">
-      <input id="tsInput" type="text" inputmode="numeric" autocomplete="off" placeholder="例如 1767225600 或 1767225600000">
-      <button class="copy" id="pasteNow" type="button">填入当前</button>
-    </div>
-    <p class="detect" id="detect"></p>
-    <div class="rows">
-      <div class="row"><span>本地时间</span><b class="empty" id="outLocal">—</b></div>
-      <div class="row"><span>UTC</span><b class="empty" id="outUtc">—</b></div>
-      <div class="row"><span>相对现在</span><b class="empty" id="outRel">—</b></div>
-    </div>
-  </section>
-
   <section class="panel" aria-label="常用时区对照">
     <h2>常用时区对照 <small class="note" id="tzNote">基于当前时刻</small></h2>
     <div class="rows" id="tzRows"></div>
@@ -181,6 +167,20 @@
       <div class="row"><span>结果秒</span><b class="empty" id="offsetSec">—</b></div>
       <div class="row"><span>结果毫秒</span><b class="empty" id="offsetMs">—</b></div>
       <div class="row"><span>结果时间</span><b class="empty" id="offsetLocal">—</b></div>
+    </div>
+  </section>
+
+  <section class="panel" aria-label="时间戳转日期">
+    <h2>时间戳 → 日期</h2>
+    <div class="inline">
+      <input id="tsInput" type="text" inputmode="numeric" autocomplete="off" placeholder="例如 1767225600 或 1767225600000">
+        <button class="copy" id="pasteNow" type="button">填入当前</button>
+    </div>
+    <p class="detect" id="detect"></p>
+    <div class="rows">
+      <div class="row"><span>本地时间</span><b class="empty" id="outLocal">—</b></div>
+      <div class="row"><span>UTC</span><b class="empty" id="outUtc">—</b></div>
+      <div class="row"><span>相对现在</span><b class="empty" id="outRel">—</b></div>
     </div>
   </section>
 
