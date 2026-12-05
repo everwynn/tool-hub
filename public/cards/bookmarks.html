@@ -75,6 +75,7 @@
   .ghost.armed { color: var(--danger); border-color: var(--danger); }
   .ghost:disabled { opacity: .45; cursor: default; }
   .ghost:disabled:hover { color: var(--muted); border-color: var(--border); }
+  .ghost.active { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
   .btn {
     width: 100%; height: 42px;
     border: 1px solid var(--border); border-radius: 12px;
@@ -84,6 +85,14 @@
   }
   .btn:active { transform: scale(.99); }
   .btn.checking { color: var(--danger); border-color: var(--danger); }
+  .check-controls { display: flex; gap: 6px; }
+  .check-controls select {
+    height: 42px; padding: 0 8px; flex: none;
+    border: 1px solid var(--border); border-radius: 12px;
+    background: var(--surface-2); color: var(--text);
+    font-family: inherit; font-size: 13px;
+  }
+  .check-controls .btn { flex: 1; }
   /* 导入区 */
   .drop {
     border: 1.5px dashed var(--border);
@@ -98,6 +107,13 @@
   .drop b { display: block; font-size: 14px; font-weight: 600; margin-bottom: 4px; }
   .drop.over b { color: var(--accent); }
   .drop small { display: block; font-size: 11px; line-height: 1.7; color: var(--muted); }
+  .import-expand {
+    width: 100%; padding: 12px;
+    border: 1.5px dashed var(--border); border-radius: 12px;
+    background: transparent; color: var(--muted);
+    font-family: inherit; font-size: 13px; cursor: pointer;
+  }
+  .import-expand:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
   .msg { margin: 8px 0 0; font-size: 12px; line-height: 1.6; color: var(--accent); }
   .msg:empty { display: none; }
   /* 列表 */
@@ -174,6 +190,8 @@
     cursor: pointer;
   }
   .bk-del:hover { color: var(--danger); border-color: var(--danger); }
+  /* 搜索命中高亮 */
+  mark { background: var(--accent-soft); color: var(--accent); border-radius: 3px; padding: 0 1px; }
   .empty-tip { margin: 4px 0 0; text-align: center; font-size: 12px; line-height: 1.6; color: var(--muted); }
   .note { margin: 8px 0 0; font-size: 11px; line-height: 1.7; color: var(--muted); }
   .hint { margin: 14px 0 0; text-align: center; font-size: 12px; line-height: 1.6; color: var(--muted); }
@@ -190,16 +208,22 @@
 <main class="app">
   <header class="head">
     <h1>书签整理</h1>
-    <p>多文件合并、去重、导出 · 数据只保存在这台设备</p>
+    <p>合并去重 · 文件夹浏览 · 死链检测 · 数据只保存在这台设备</p>
   </header>
 
   <section class="panel" aria-label="导入书签">
-    <h2>导入</h2>
-    <div class="drop" id="dropZone" role="button" tabindex="0" aria-label="选择或拖入书签 HTML 文件">
-      <b>拖入书签 HTML 文件，或点击选择</b>
-      <small>Chrome / Edge / 360 / IE 导出的书签文件都支持，可多选合并</small>
-      <small>导出方法：书签管理器（Ctrl+Shift+O）→ 右上角 ⋮ → 导出书签</small>
+    <div class="panel-head" id="importHead">
+      <h2>导入</h2>
+      <button class="ghost" id="importCollapseBtn" type="button" hidden>收起</button>
     </div>
+    <div id="dropWrap">
+      <div class="drop" id="dropZone" role="button" tabindex="0" aria-label="选择或拖入书签 HTML 文件">
+        <b>拖入书签 HTML 文件，或点击选择</b>
+        <small>Chrome / Edge / 360 / IE 导出的书签文件都支持，可多选合并</small>
+        <small>导出方法：书签管理器（Ctrl+Shift+O）→ 右上角 ⋮ → 导出书签</small>
+      </div>
+    </div>
+    <button class="import-expand" id="importExpandBtn" type="button" hidden>＋ 继续导入书签文件（合并去重）</button>
     <input type="file" id="importFile" accept=".html,.htm,text/html" multiple hidden>
     <p class="msg" id="importMsg" aria-live="polite"></p>
   </section>
@@ -227,10 +251,22 @@
   </section>
 
   <section class="panel" aria-label="死链检测">
-    <h2>死链检测</h2>
-    <button class="btn" id="checkBtn" type="button">开始检测</button>
+    <div class="panel-head">
+      <h2>死链检测</h2>
+      <div class="panel-actions">
+        <button class="ghost" id="abnormalBtn" type="button" disabled>只看异常</button>
+        <button class="ghost" id="clearCheckBtn" type="button">清除结果</button>
+      </div>
+    </div>
+    <div class="check-controls">
+      <select id="checkScope" aria-label="检测范围">
+        <option value="all">全部书签</option>
+        <option value="folder">当前文件夹</option>
+      </select>
+      <button class="btn" id="checkBtn" type="button">开始检测</button>
+    </div>
     <p class="msg" id="checkMsg" aria-live="polite"></p>
-    <p class="note">粗略检测：只判断链接是否有响应（可达 / 无响应 / 超时）。受浏览器安全限制，无法区分 404 与正常页面；页面以 https 打开时，http 链接可能被浏览器拦截。数量多时较耗时，可随时停止。</p>
+    <p class="note">粗略检测：只看响应（可达 / 无响应 / 超时），无法区分 404，https 页面可能拦截 http 链接；已测过的跳过，结果保存在本机。</p>
   </section>
 
   <p class="hint" id="hint">单文件页面，可下载到本地离线使用。<br>书签只保存在本机浏览器，不会上传。</p>
@@ -241,6 +277,7 @@
   'use strict';
 
   var STORE_KEY = 'html-card.bookmarks.items.v1';
+  var CHECKS_KEY = 'html-card.bookmarks.checks.v1';
   var MAX_ITEMS = 5000;
   var PAGE_SIZE = 50;
   var CHECK_TIMEOUT = 8000;
@@ -250,6 +287,10 @@
   var MAX_FOLDER = 80;
 
   var dropZone = document.getElementById('dropZone');
+  var dropWrap = document.getElementById('dropWrap');
+  var importHead = document.getElementById('importHead');
+  var importExpandBtn = document.getElementById('importExpandBtn');
+  var importCollapseBtn = document.getElementById('importCollapseBtn');
   var importFile = document.getElementById('importFile');
   var importMsg = document.getElementById('importMsg');
   var statsEl = document.getElementById('stats');
@@ -267,19 +308,26 @@
   var clearBtn = document.getElementById('clearBtn');
   var checkBtn = document.getElementById('checkBtn');
   var checkMsg = document.getElementById('checkMsg');
+  var checkScope = document.getElementById('checkScope');
+  var abnormalBtn = document.getElementById('abnormalBtn');
+  var clearCheckBtn = document.getElementById('clearCheckBtn');
   var hintEl = document.getElementById('hint');
   var hintHTML = hintEl.innerHTML;
   var hintTimer = null;
 
   var items = loadItems();
-  var view = { mode: 'folder', path: [], page: 1 };
-  var checkResults = Object.create(null);
+  var importExpanded = false;
+  var view = { mode: 'folder', path: [], page: 1, onlyAbnormal: false };
+  var checkResults = loadChecks();
   var checking = false;
   var cancelRequested = false;
   var checkPool = [];
   var searchTimer = null;
   var clearArmed = false;
   var clearArmTimer = null;
+  var clearCheckArmed = false;
+  var clearCheckTimer = null;
+  var checksSaveTimer = null;
 
   function pad2(n) { return String(n).padStart(2, '0'); }
 
@@ -329,6 +377,46 @@
     } catch (e) {
       importMsg.textContent = '保存失败：浏览器存储空间不足，可先导出备份再清理。';
     }
+  }
+
+  // 检测结果按书签 id 保存，加载时丢弃已删除书签的残留
+  function loadChecks() {
+    var out = Object.create(null);
+    try {
+      var raw = JSON.parse(localStorage.getItem(CHECKS_KEY) || '{}');
+      var valid = Object.create(null);
+      items.forEach(function (it) { valid[it.id] = true; });
+      Object.keys(raw || {}).forEach(function (id) {
+        var v = raw[id];
+        if (valid[id] && (v === 'ok' || v === 'dead' || v === 'timeout')) out[id] = v;
+      });
+    } catch (e) { /* 忽略损坏数据 */ }
+    return out;
+  }
+
+  function saveChecks() {
+    window.clearTimeout(checksSaveTimer);
+    checksSaveTimer = null;
+    try {
+      localStorage.setItem(CHECKS_KEY, JSON.stringify(checkResults));
+    } catch (e) { /* 存储满时忽略，内存结果仍可用 */ }
+  }
+
+  // 检测中每完成一条都会更新，攒 1.5 秒写一次，避免频繁序列化
+  function scheduleSaveChecks() {
+    if (checksSaveTimer) return;
+    checksSaveTimer = window.setTimeout(saveChecks, 1500);
+  }
+
+  /* ---------- 导入面板收放 ---------- */
+
+  // 有书签时默认收起导入区（浏览是高频操作），清空后强制展开引导导入
+  function renderImportPanel() {
+    var expanded = !items.length || importExpanded;
+    importHead.hidden = !expanded;
+    dropWrap.hidden = !expanded;
+    importExpandBtn.hidden = expanded;
+    importCollapseBtn.hidden = !expanded || !items.length;
   }
 
   /* ---------- 导入与解析 ---------- */
@@ -475,10 +563,12 @@
     });
     if (added) {
       persistItems();
-      // 导入后回到根目录，方便查看新导入的文件夹结构
+      // 导入后回到根目录并收起导入区，方便查看新导入的文件夹结构
       view.path = [];
       view.page = 1;
       searchInput.value = '';
+      importExpanded = false;
+      renderImportPanel();
       renderList();
     }
     var parts = ['导入 ' + fileCount + ' 个文件'];
@@ -497,11 +587,20 @@
     return searchInput.value.trim().toLowerCase();
   }
 
+  // 空格分隔多个关键词，全部命中才算匹配
+  function queryTerms() {
+    return currentQuery().split(/\s+/).filter(Boolean);
+  }
+
   function filteredAllItems() {
-    var q = currentQuery();
-    if (!q) return items;
+    var terms = queryTerms();
+    if (!terms.length) return items;
     return items.filter(function (it) {
-      return (it.title + '\n' + it.url + '\n' + it.folder.join('/')).toLowerCase().indexOf(q) !== -1;
+      var hay = (it.title + '\n' + it.url + '\n' + it.folder.join('/')).toLowerCase();
+      for (var i = 0; i < terms.length; i++) {
+        if (hay.indexOf(terms[i]) === -1) return false;
+      }
+      return true;
     });
   }
 
@@ -621,10 +720,40 @@
     return '无响应';
   }
 
+  // 把命中的搜索词包进 <mark>，用 DOM 节点拼接避免 XSS
+  function appendHighlighted(el, text, terms) {
+    if (!terms.length) { el.textContent = text; return; }
+    var lower = text.toLowerCase();
+    var ranges = [];
+    terms.forEach(function (term) {
+      var from = 0;
+      while (true) {
+        var idx = lower.indexOf(term, from);
+        if (idx === -1) break;
+        ranges.push([idx, idx + term.length]);
+        from = idx + term.length;
+      }
+    });
+    if (!ranges.length) { el.textContent = text; return; }
+    ranges.sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; });
+    var pos = 0;
+    ranges.forEach(function (r) {
+      if (r[1] <= pos) return;
+      var start = Math.max(r[0], pos);
+      if (start > pos) el.appendChild(document.createTextNode(text.slice(pos, start)));
+      var mark = document.createElement('mark');
+      mark.textContent = text.slice(start, r[1]);
+      el.appendChild(mark);
+      pos = r[1];
+    });
+    if (pos < text.length) el.appendChild(document.createTextNode(text.slice(pos)));
+  }
+
   function buildRow(it) {
     var row = document.createElement('div');
     row.className = 'bk-row';
     row.setAttribute('data-id', it.id);
+    var terms = queryTerms();
 
     var main = document.createElement('div');
     main.className = 'bk-main';
@@ -636,20 +765,20 @@
       link.href = it.url;
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
-      link.textContent = it.title;
+      appendHighlighted(link, it.title, terms);
       link.title = it.title;
       main.appendChild(link);
     } else {
       var label = document.createElement('span');
       label.className = 'bk-title';
-      label.textContent = it.title;
+      appendHighlighted(label, it.title, terms);
       label.title = it.title;
       main.appendChild(label);
     }
 
     var urlLine = document.createElement('div');
     urlLine.className = 'bk-url';
-    urlLine.textContent = it.url;
+    appendHighlighted(urlLine, it.url, terms);
     urlLine.title = it.url;
     main.appendChild(urlLine);
     row.appendChild(main);
@@ -669,7 +798,8 @@
       var folder = document.createElement('button');
       folder.type = 'button';
       folder.className = 'bk-folder';
-      folder.textContent = it.folder.join(' / ');
+      // 只显示末级名称，完整路径放 title；跳转语义不变
+      folder.textContent = it.folder[it.folder.length - 1];
       folder.title = '进入文件夹 ' + it.folder.join(' / ');
       folder.addEventListener('click', function () { enterFolder(it.folder.slice()); });
       side.appendChild(folder);
@@ -684,6 +814,7 @@
       items = items.filter(function (x) { return x.id !== it.id; });
       delete checkResults[it.id];
       persistItems();
+      saveChecks();
       renderList();
     });
     side.appendChild(del);
@@ -720,8 +851,27 @@
         if (node.total > node.ownItems.length) text += ' · 含子文件夹共 ' + node.total + ' 条';
       }
     }
+    if (view.onlyAbnormal) {
+      text = text ? '只看异常 · ' + text : '';
+    }
     viewInfoEl.textContent = text;
     viewInfoEl.hidden = !text;
+  }
+
+  function countAbnormal() {
+    var n = 0;
+    items.forEach(function (it) {
+      var r = checkResults[it.id];
+      if (r === 'dead' || r === 'timeout') n++;
+    });
+    return n;
+  }
+
+  function renderAbnormalBtn() {
+    var n = countAbnormal();
+    abnormalBtn.textContent = n ? '只看异常 · ' + n : '只看异常';
+    abnormalBtn.classList.toggle('active', view.onlyAbnormal);
+    abnormalBtn.disabled = n === 0 && !view.onlyAbnormal;
   }
 
   function renderPager(total, pageCount) {
@@ -751,6 +901,12 @@
       renderCrumbs(resolved.path);
       renderFolders(resolved.node, resolved.path.length === 0);
     }
+    if (view.onlyAbnormal) {
+      list = list.filter(function (it) {
+        var r = checkResults[it.id];
+        return r === 'dead' || r === 'timeout';
+      });
+    }
     var pageCount = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
     if (view.page > pageCount) view.page = pageCount;
     if (view.page < 1) view.page = 1;
@@ -760,8 +916,32 @@
     listEl.replaceChildren(frag);
     renderViewInfo(resolved.node, resolved.path);
     renderPager(list.length, pageCount);
-    emptyTip.hidden = items.length > 0;
+    updateEmptyTip(list.length, q);
     renderStats(list.length);
+    renderAbnormalBtn();
+  }
+
+  // 空列表提示：区分「没有书签」「搜索无结果」「筛选后为空」
+  function updateEmptyTip(listLength, q) {
+    if (!items.length) {
+      emptyTip.textContent = '还没有书签。从浏览器导出书签 HTML 后拖进来，支持多个文件合并。';
+      emptyTip.hidden = false;
+      return;
+    }
+    if (listLength) {
+      emptyTip.hidden = true;
+      return;
+    }
+    if (view.onlyAbnormal) {
+      emptyTip.textContent = '当前视图里没有检测出无响应或超时的书签。';
+      emptyTip.hidden = false;
+    } else if (q) {
+      emptyTip.textContent = '没有匹配「' + searchInput.value.trim() + '」的书签';
+      emptyTip.hidden = false;
+    } else {
+      // 文件夹本身没有直接收录的书签，由上方文件夹卡片引导
+      emptyTip.hidden = true;
+    }
   }
 
   // 翻页后回到列表顶部，避免停在下一页的中间位置
@@ -829,17 +1009,35 @@
 
   function startCheck() {
     var targets = items.filter(function (it) { return /^https?:/i.test(it.url); });
+    if (checkScope.value === 'folder' && view.path.length) {
+      targets = targets.filter(function (it) {
+        if (view.path.length === 1 && view.path[0] === null) return it.folder.length === 0;
+        if (it.folder.length < view.path.length) return false;
+        for (var i = 0; i < view.path.length; i++) {
+          if (it.folder[i] !== view.path[i]) return false;
+        }
+        return true;
+      });
+    }
     if (!targets.length) {
       checkMsg.textContent = items.length ? '没有可检测的 http/https 链接。' : '还没有书签可检测。';
       return;
     }
+    // 已检测过的跳过，中断后再次点击可以接着测
+    var todo = targets.filter(function (it) { return !checkResults[it.id]; });
+    if (!todo.length) {
+      checkMsg.textContent = '范围内 ' + targets.length + ' 条已全部检测过。如需重测，先点「清除结果」。';
+      return;
+    }
     checking = true;
     cancelRequested = false;
-    checkResults = Object.create(null);
     checkBtn.textContent = '停止检测';
     checkBtn.classList.add('checking');
-    var queue = targets.slice();
-    var c = { done: 0, total: targets.length, ok: 0, dead: 0, timeout: 0 };
+    checkScope.disabled = true;
+    clearCheckBtn.disabled = true;
+    var skipped = targets.length - todo.length;
+    var queue = todo.slice();
+    var c = { done: 0, total: todo.length, ok: 0, dead: 0, timeout: 0 };
     updateCheckProgress(c);
     renderList();
 
@@ -851,6 +1049,7 @@
       else c.dead++;
       updateRowStatus(id);
       updateCheckProgress(c);
+      scheduleSaveChecks();
     }
 
     function worker() {
@@ -867,14 +1066,19 @@
     Promise.all(workers).then(function () {
       checking = false;
       abortAllChecks();
+      saveChecks();
       checkBtn.textContent = '开始检测';
       checkBtn.classList.remove('checking');
+      checkScope.disabled = false;
+      clearCheckBtn.disabled = false;
+      var extra = skipped ? '（跳过已检测 ' + skipped + ' 条）' : '';
       if (cancelRequested) {
         checkMsg.textContent = '已停止：完成 ' + c.done + ' / ' + c.total +
-          '（可达 ' + c.ok + ' · 无响应 ' + c.dead + ' · 超时 ' + c.timeout + '）';
+          '（可达 ' + c.ok + ' · 无响应 ' + c.dead + ' · 超时 ' + c.timeout + '）' + extra;
       } else {
-        checkMsg.textContent = '检测完成：可达 ' + c.ok + '，无响应 ' + c.dead + '，超时 ' + c.timeout + '。';
+        checkMsg.textContent = '检测完成：可达 ' + c.ok + '，无响应 ' + c.dead + '，超时 ' + c.timeout + extra + '。';
       }
+      renderList();
     });
   }
 
@@ -885,6 +1089,60 @@
       return;
     }
     startCheck();
+  }
+
+  // 打开页面时提示上次的检测结果还在（配合持久化）
+  function renderCheckSummary() {
+    var ids = Object.keys(checkResults);
+    if (!ids.length) return;
+    var ok = 0, dead = 0, timeout = 0;
+    ids.forEach(function (id) {
+      var r = checkResults[id];
+      if (r === 'ok') ok++;
+      else if (r === 'timeout') timeout++;
+      else if (r === 'dead') dead++;
+    });
+    checkMsg.textContent = '已有检测结果：' + ids.length + ' 条（可达 ' + ok + ' · 无响应 ' + dead + ' · 超时 ' + timeout + '），刷新不丢。';
+  }
+
+  function onAbnormalClick() {
+    if (!view.onlyAbnormal && !countAbnormal()) return;
+    view.onlyAbnormal = !view.onlyAbnormal;
+    view.page = 1;
+    renderList();
+    scrollToListTop();
+  }
+
+  function resetClearCheckConfirm() {
+    if (!clearCheckArmed) return;
+    clearCheckArmed = false;
+    window.clearTimeout(clearCheckTimer);
+    clearCheckBtn.textContent = '清除结果';
+    clearCheckBtn.classList.remove('armed');
+  }
+
+  function onClearCheckClick() {
+    if (checking) {
+      showHint('请先停止检测');
+      return;
+    }
+    if (!Object.keys(checkResults).length) {
+      showHint('还没有检测结果');
+      return;
+    }
+    if (!clearCheckArmed) {
+      clearCheckArmed = true;
+      clearCheckBtn.textContent = '确认清除';
+      clearCheckBtn.classList.add('armed');
+      clearCheckTimer = window.setTimeout(resetClearCheckConfirm, 2500);
+      return;
+    }
+    resetClearCheckConfirm();
+    checkResults = Object.create(null);
+    saveChecks();
+    view.onlyAbnormal = false;
+    renderList();
+    checkMsg.textContent = '已清除全部检测结果。';
   }
 
   /* ---------- 导出 ---------- */
@@ -980,9 +1238,13 @@
       cancelRequested = true;
       abortAllChecks();
     }
+    resetClearCheckConfirm();
     items = [];
     checkResults = Object.create(null);
+    saveChecks();
+    view.onlyAbnormal = false;
     persistItems();
+    renderImportPanel();
     renderList();
     showHint('已清空全部书签');
   }
@@ -1017,6 +1279,16 @@
     if (importFile.files && importFile.files.length) handleFiles(importFile.files);
     importFile.value = '';
   });
+  importExpandBtn.addEventListener('click', function () {
+    importExpanded = true;
+    renderImportPanel();
+    dropZone.focus();
+  });
+  importCollapseBtn.addEventListener('click', function () {
+    importExpanded = false;
+    renderImportPanel();
+    importExpandBtn.focus();
+  });
   searchInput.addEventListener('input', function () {
     window.clearTimeout(searchTimer);
     searchTimer = window.setTimeout(function () {
@@ -1039,7 +1311,11 @@
   exportBtn.addEventListener('click', exportHtml);
   clearBtn.addEventListener('click', onClearClick);
   checkBtn.addEventListener('click', onCheckClick);
+  abnormalBtn.addEventListener('click', onAbnormalClick);
+  clearCheckBtn.addEventListener('click', onClearCheckClick);
 
+  renderImportPanel();
+  renderCheckSummary();
   renderList();
 })();
 </script>
