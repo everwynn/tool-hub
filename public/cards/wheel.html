@@ -56,7 +56,7 @@
     margin: 0 auto;
     aspect-ratio: 1;
   }
-  canvas { display: block; width: 100%; height: 100%; }
+  canvas { display: block; width: 100%; height: 100%; cursor: pointer; }
   .pointer {
     position: absolute; top: -2px; left: 50%;
     width: 0; height: 0;
@@ -83,9 +83,17 @@
   }
   .spin:active { transform: scale(.97); }
   .spin:disabled { opacity: .75; cursor: default; }
+  .modebar {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    max-width: 400px; margin: 12px auto 0;
+    font-size: 13px; color: var(--muted);
+  }
+  .switch { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; user-select: none; }
+  .switch input { width: 15px; height: 15px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+  .remain { font-size: 12px; font-variant-numeric: tabular-nums; }
   .result {
     min-height: 44px;
-    margin: 12px auto 16px;
+    margin: 10px auto 16px;
     padding: 10px 16px;
     max-width: 400px;
     border-radius: 12px;
@@ -109,6 +117,7 @@
     padding: 14px;
   }
   .panel-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .panel-actions { display: flex; gap: 6px; }
   h2 { margin: 0; font-size: 14px; font-weight: 600; }
   .ghost {
     height: 30px; padding: 0 10px;
@@ -149,7 +158,40 @@
   }
   .add:hover { color: var(--accent); border-color: var(--accent); }
   .add:disabled { opacity: .45; cursor: default; }
+  /* 批量编辑视图 */
+  .bulk textarea {
+    width: 100%; min-height: 132px; resize: vertical;
+    padding: 10px 12px;
+    border: 1px solid var(--border); border-radius: 9px;
+    background: var(--surface-2); color: var(--text);
+    font-family: inherit; font-size: 14px; line-height: 1.6;
+  }
+  .bulk textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; }
+  .bulk-msg { margin: 6px 0 0; font-size: 12px; color: var(--danger); }
+  .bulk-actions { display: flex; gap: 8px; margin-top: 8px; }
+  .btn-apply {
+    flex: 1; height: 38px;
+    border: 0; border-radius: 9px;
+    background: var(--accent); color: var(--on-accent);
+    font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+  }
+  .btn-apply:active { transform: scale(.99); }
   .hint { margin: 12px 0 0; text-align: center; font-size: 12px; line-height: 1.6; color: var(--muted); }
+  /* 最近结果 */
+  .history {
+    display: flex; align-items: baseline; gap: 8px;
+    max-width: 400px; margin: 0 auto 16px; padding: 8px 12px;
+    border: 1px solid var(--border); border-radius: 10px;
+    background: var(--surface);
+    font-size: 12px; line-height: 1.5; color: var(--muted);
+  }
+  .history[hidden] { display: none; }
+  .history-title { flex: 1; min-width: 0; word-break: break-word; }
+  .history-clear {
+    flex: none; border: 0; background: transparent; padding: 2px 4px;
+    color: var(--muted); font-family: inherit; font-size: 12px; cursor: pointer;
+  }
+  .history-clear:hover { color: var(--danger); }
 </style>
 </head>
 <body>
@@ -160,20 +202,41 @@
   </header>
 
   <div class="stage" id="stage">
-    <canvas id="wheel" role="img" aria-label="转盘"></canvas>
+    <canvas id="wheel" role="img" aria-label="转盘，点击盘面或中间按钮抽取"></canvas>
     <div class="pointer" aria-hidden="true"></div>
     <button class="spin" id="spinBtn" type="button">开始</button>
   </div>
 
+  <div class="modebar">
+    <label class="switch"><input type="checkbox" id="noRepeatEl"> 不重复抽取</label>
+    <span class="remain" id="remain" hidden></span>
+  </div>
+
   <div class="result" id="result" aria-live="polite">点击「开始」抽取</div>
+
+  <div class="history" id="historyBox" hidden>
+    <span class="history-title" id="historyText"></span>
+    <button class="history-clear" id="clearHistory" type="button">清空</button>
+  </div>
 
   <section class="panel" aria-label="选项设置">
     <div class="panel-head">
       <h2>选项</h2>
-      <button class="ghost" id="resetBtn" type="button">恢复默认</button>
+      <div class="panel-actions">
+        <button class="ghost" id="bulkBtn" type="button">批量编辑</button>
+        <button class="ghost" id="resetBtn" type="button">恢复默认</button>
+      </div>
     </div>
     <div id="list"></div>
     <button class="add" id="addBtn" type="button">+ 添加选项</button>
+    <div class="bulk" id="bulk" hidden>
+      <textarea id="bulkInput" rows="6" placeholder="每行一个选项，超过 16 字会截断，重复行自动去重（最多 12 项）"></textarea>
+      <p class="bulk-msg" id="bulkMsg" hidden></p>
+      <div class="bulk-actions">
+        <button class="btn-apply" id="bulkApply" type="button">应用</button>
+        <button class="ghost" id="bulkCancel" type="button">取消</button>
+      </div>
+    </div>
   </section>
 
   <p class="hint">最少 2 项，最多 12 项，每项最多 16 个字。<br>单文件页面，可下载到本地离线使用。</p>
@@ -184,6 +247,9 @@
   'use strict';
 
   var STORE_KEY = 'html-card.wheel.options.v1';
+  var NOREPEAT_KEY = 'html-card.wheel.norepeat.v1';
+  var HISTORY_KEY = 'html-card.wheel.history.v1';
+  var MAX_HISTORY = 8;
   var MIN_OPTIONS = 2;
   var MAX_OPTIONS = 12;
   var MAX_LABEL = 16;
@@ -197,11 +263,26 @@
   var addBtn = document.getElementById('addBtn');
   var listEl = document.getElementById('list');
   var resultEl = document.getElementById('result');
+  var noRepeatEl = document.getElementById('noRepeatEl');
+  var remainEl = document.getElementById('remain');
+  var historyBox = document.getElementById('historyBox');
+  var historyText = document.getElementById('historyText');
+  var clearHistoryBtn = document.getElementById('clearHistory');
+  var bulkBtn = document.getElementById('bulkBtn');
+  var bulkBox = document.getElementById('bulk');
+  var bulkInput = document.getElementById('bulkInput');
+  var bulkMsg = document.getElementById('bulkMsg');
+  var bulkApplyBtn = document.getElementById('bulkApply');
+  var bulkCancelBtn = document.getElementById('bulkCancel');
 
   var options = loadOptions();
   var rotation = 0;
   var spinning = false;
   var highlight = -1;
+  var noRepeat = loadNoRepeat();
+  var drawn = [];
+  var roundDone = false;
+  var history = loadHistory();
 
   var RANDOM = {
     next: function () {
@@ -230,6 +311,30 @@
 
   function persist() {
     try { localStorage.setItem(STORE_KEY, JSON.stringify(options)); } catch (e) { /* 忽略写入失败 */ }
+  }
+
+  function loadNoRepeat() {
+    try { return localStorage.getItem(NOREPEAT_KEY) === '1'; } catch (e) { return false; }
+  }
+
+  function persistNoRepeat(value) {
+    try { localStorage.setItem(NOREPEAT_KEY, value ? '1' : '0'); } catch (e) { /* 忽略写入失败 */ }
+  }
+
+  function loadHistory() {
+    try {
+      var raw = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+      if (Array.isArray(raw)) {
+        return raw
+          .filter(function (item) { return typeof item === 'string' && item; })
+          .slice(0, MAX_HISTORY);
+      }
+    } catch (e) { /* 忽略损坏数据 */ }
+    return [];
+  }
+
+  function persistHistory() {
+    try { localStorage.setItem(HISTORY_KEY, JSON.stringify(history)); } catch (e) { /* 忽略写入失败 */ }
   }
 
   function colorOf(index, total) {
@@ -312,8 +417,63 @@
     return Math.floor(pointerOffset / slice) % total;
   }
 
+  // 同步不重复模式的界面状态（剩余计数、按钮文案）
+  function updateModeUI() {
+    if (!noRepeat) {
+      remainEl.hidden = true;
+      roundDone = false;
+      if (!spinning) spinBtn.textContent = '开始';
+      return;
+    }
+    var remainCount = options.length - drawn.length;
+    roundDone = remainCount <= 0;
+    remainEl.hidden = false;
+    remainEl.textContent = roundDone ? '本轮已抽完' : '本轮剩余 ' + remainCount + ' / ' + options.length;
+    if (spinning) return;
+    spinBtn.textContent = roundDone ? '重置一轮' : (drawn.length ? '再转一次' : '开始');
+  }
+
+  function startNewRound() {
+    drawn = [];
+    roundDone = false;
+    highlight = -1;
+    resultEl.classList.remove('done');
+    resultEl.textContent = '点击「开始」抽取';
+    draw();
+    updateModeUI();
+  }
+
+  // 选项内容变化后，本轮抽取进度失效，重置为初始状态
+  function afterOptionsChange() {
+    drawn = [];
+    roundDone = false;
+    updateModeUI();
+  }
+
+  function renderHistory() {
+    if (!history.length) {
+      historyBox.hidden = true;
+      return;
+    }
+    historyBox.hidden = false;
+    historyText.textContent = '最近：' + history.join(' · ');
+  }
+
   function spin() {
     if (spinning || options.length < MIN_OPTIONS) return;
+    if (noRepeat && roundDone) { startNewRound(); return; }
+
+    var total = options.length;
+    var winner = -1;
+    if (noRepeat) {
+      var pool = [];
+      for (var i = 0; i < total; i++) {
+        if (drawn.indexOf(i) === -1) pool.push(i);
+      }
+      if (!pool.length) return;
+      winner = pool[Math.floor(RANDOM.next() * pool.length)];
+    }
+
     spinning = true;
     highlight = -1;
     resultEl.classList.remove('done');
@@ -323,9 +483,18 @@
 
     rotation = ((rotation % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
     var from = rotation;
-    var turns = 10 + RANDOM.next() * 4;
-    var extra = RANDOM.next();
-    var delta = (turns + extra) * Math.PI * 2;
+    var delta;
+    if (winner >= 0) {
+      // 不重复模式：先锁定目标扇区，再反推角度让扇区中心对准顶部指针
+      var slice = (Math.PI * 2) / total;
+      var jitter = (RANDOM.next() * 0.56 - 0.28) * slice;
+      var target = -((winner + 0.5) * slice) + jitter;
+      var turnsInt = 10 + Math.floor(RANDOM.next() * 4);
+      delta = turnsInt * Math.PI * 2 + (((target - from) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+    } else {
+      var turns = 10 + RANDOM.next() * 4;
+      delta = (turns + RANDOM.next()) * Math.PI * 2;
+    }
     var duration = 3600 + RANDOM.next() * 1200;
     var startedAt = performance.now();
 
@@ -343,11 +512,23 @@
       rotation = ((rotation % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
       spinning = false;
       spinBtn.disabled = false;
-      spinBtn.textContent = '再转一次';
-      highlight = winnerIndex();
+      var idx = winner >= 0 ? winner : winnerIndex();
+      highlight = idx;
       draw();
-      resultEl.textContent = options[highlight];
+      resultEl.textContent = options[idx];
       resultEl.classList.add('done');
+
+      history.unshift(options[idx]);
+      history = history.slice(0, MAX_HISTORY);
+      persistHistory();
+      renderHistory();
+
+      if (noRepeat) {
+        drawn.push(idx);
+        updateModeUI();
+      } else {
+        spinBtn.textContent = '再转一次';
+      }
     }
 
     requestAnimationFrame(frame);
@@ -375,6 +556,7 @@
         if (spinning) return;
         options[index] = input.value;
         highlight = -1;
+        afterOptionsChange();
         persist();
         draw();
       });
@@ -384,6 +566,7 @@
         if (!value) value = '选项 ' + (index + 1);
         options[index] = value;
         input.value = value;
+        afterOptionsChange();
         persist();
         draw();
       });
@@ -398,6 +581,7 @@
         if (spinning || options.length <= MIN_OPTIONS) return;
         options.splice(index, 1);
         highlight = -1;
+        afterOptionsChange();
         persist();
         renderList();
         draw();
@@ -417,6 +601,7 @@
     if (spinning || options.length >= MAX_OPTIONS) return;
     options.push('选项 ' + (options.length + 1));
     highlight = -1;
+    afterOptionsChange();
     persist();
     renderList();
     draw();
@@ -429,17 +614,78 @@
     if (spinning) return;
     options = DEFAULT_OPTIONS.slice();
     highlight = -1;
+    drawn = [];
+    roundDone = false;
+    persist();
+    renderList();
+    updateModeUI();
+    draw();
+    resultEl.classList.remove('done');
+    resultEl.textContent = '点击「开始」抽取';
+  }
+
+  function openBulk() {
+    if (spinning) return;
+    bulkMsg.hidden = true;
+    bulkInput.value = options.join('\n');
+    listEl.hidden = true;
+    addBtn.hidden = true;
+    bulkBox.hidden = false;
+    bulkInput.focus();
+  }
+
+  function closeBulk() {
+    bulkBox.hidden = true;
+    listEl.hidden = false;
+    addBtn.hidden = false;
+  }
+
+  function applyBulk() {
+    var lines = bulkInput.value.split(/\r?\n/)
+      .map(function (line) { return line.trim().slice(0, MAX_LABEL); })
+      .filter(function (line) { return line; });
+    var seen = Object.create(null);
+    var uniq = [];
+    lines.forEach(function (line) {
+      if (!seen[line]) { seen[line] = true; uniq.push(line); }
+    });
+    var list = uniq.slice(0, MAX_OPTIONS);
+    if (list.length < MIN_OPTIONS) {
+      bulkMsg.hidden = false;
+      bulkMsg.textContent = '至少需要 ' + MIN_OPTIONS + ' 个有效选项（已自动去重、忽略空行）';
+      return;
+    }
+    options = list;
+    highlight = -1;
+    afterOptionsChange();
     persist();
     renderList();
     draw();
     resultEl.classList.remove('done');
     resultEl.textContent = '点击「开始」抽取';
-    spinBtn.textContent = '开始';
+    closeBulk();
   }
 
   spinBtn.addEventListener('click', spin);
+  canvas.addEventListener('click', function () { spin(); });
   addBtn.addEventListener('click', addOption);
   resetBtn.addEventListener('click', resetOptions);
+  bulkBtn.addEventListener('click', openBulk);
+  bulkCancelBtn.addEventListener('click', closeBulk);
+  bulkApplyBtn.addEventListener('click', applyBulk);
+  clearHistoryBtn.addEventListener('click', function () {
+    history = [];
+    persistHistory();
+    renderHistory();
+  });
+  noRepeatEl.addEventListener('change', function () {
+    if (spinning) { noRepeatEl.checked = noRepeat; return; }
+    noRepeat = noRepeatEl.checked;
+    persistNoRepeat(noRepeat);
+    drawn = [];
+    roundDone = false;
+    updateModeUI();
+  });
 
   if (window.ResizeObserver) {
     new ResizeObserver(function () { draw(); }).observe(stage);
@@ -447,7 +693,10 @@
     window.addEventListener('resize', draw);
   }
 
+  noRepeatEl.checked = noRepeat;
   renderList();
+  updateModeUI();
+  renderHistory();
   draw();
 })();
 </script>
