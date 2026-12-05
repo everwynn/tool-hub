@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <title>时间戳转换 · HTML 卡片</title>
-<meta name="description" content="Unix 时间戳与本地时间双向转换，自动识别秒/毫秒，单文件离线可用">
+<meta name="description" content="Unix 时间戳与本地时间双向转换，自动识别秒/毫秒，支持 8 时区对照与时间偏移，单文件离线可用">
 <style>
   *, *::before, *::after { box-sizing: border-box; }
   :root {
@@ -99,12 +99,27 @@
     border-radius: 9px;
     background: var(--surface-2);
     font-size: 13px;
+    transition: background-color .25s;
   }
   .row span { flex: none; color: var(--muted); font-size: 12px; }
-  .row b { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; word-break: break-all; }
-  .row b.empty { color: var(--muted); font-weight: 400; }
+  .row b { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; word-break: break-all; cursor: pointer; user-select: none; -webkit-user-select: none; }
+  .row b.empty { color: var(--muted); font-weight: 400; cursor: default; }
+  .row.flash { background: var(--accent-soft); }
   .inline { display: flex; gap: 8px; }
   .inline input { flex: 1; }
+  .note { font-size: 12px; font-weight: 400; color: var(--muted); margin-left: 4px; }
+  select {
+    height: 42px; padding: 0 10px;
+    border: 1px solid var(--border); border-radius: 10px;
+    background: var(--surface-2); color: var(--text);
+    font-family: inherit; font-size: 14px;
+    cursor: pointer;
+  }
+  select:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; }
+  .offset-bar { display: flex; gap: 8px; flex-wrap: wrap; }
+  .offset-bar input { flex: 1 1 64px; min-width: 64px; }
+  .offset-bar select { flex: 1 1 100px; }
+  .offset-bar .copy { flex: 1 1 calc(50% - 4px); }
   /* 窄屏：输入框和按钮各占一行，placeholder 不再被裁切 */
   @media (max-width: 400px) {
     .inline { flex-wrap: wrap; }
@@ -145,6 +160,30 @@
     </div>
   </section>
 
+  <section class="panel" aria-label="常用时区对照">
+    <h2>常用时区对照 <small class="note" id="tzNote">基于当前时刻</small></h2>
+    <div class="rows" id="tzRows"></div>
+  </section>
+
+  <section class="panel" aria-label="时间偏移计算">
+    <h2>当前时间偏移</h2>
+    <div class="offset-bar">
+      <input id="offsetNum" type="text" inputmode="numeric" autocomplete="off" value="30" aria-label="偏移数量">
+      <select id="offsetUnit" aria-label="偏移单位">
+        <option value="60000">分钟</option>
+        <option value="3600000">小时</option>
+        <option value="86400000">天</option>
+      </select>
+      <button class="copy" id="offsetAdd" type="button">+ 之后</button>
+      <button class="copy" id="offsetSub" type="button">− 之前</button>
+    </div>
+    <div class="rows">
+      <div class="row"><span>结果秒</span><b class="empty" id="offsetSec">—</b></div>
+      <div class="row"><span>结果毫秒</span><b class="empty" id="offsetMs">—</b></div>
+      <div class="row"><span>结果时间</span><b class="empty" id="offsetLocal">—</b></div>
+    </div>
+  </section>
+
   <section class="panel" aria-label="日期转时间戳">
     <h2>日期 → 时间戳</h2>
     <input id="dtInput" type="datetime-local" step="1">
@@ -158,7 +197,7 @@
     </div>
   </section>
 
-  <p class="hint">单文件页面，可下载到本地离线使用。<br>在线版支持 8 个时区对照与时间偏移计算。</p>
+  <p class="hint">点击任意结果值即可复制。<br>单文件页面，可下载到本地离线使用。</p>
 </main>
 
 <script>
@@ -181,7 +220,29 @@
   var pasteNowBtn = document.getElementById('pasteNow');
   var copySecBtn = document.getElementById('copySec');
   var copyMsBtn = document.getElementById('copyMs');
+  var tzRowsEl = document.getElementById('tzRows');
+  var tzNoteEl = document.getElementById('tzNote');
+  var offsetNumEl = document.getElementById('offsetNum');
+  var offsetUnitEl = document.getElementById('offsetUnit');
+  var offsetAddBtn = document.getElementById('offsetAdd');
+  var offsetSubBtn = document.getElementById('offsetSub');
+  var offsetSecEl = document.getElementById('offsetSec');
+  var offsetMsEl = document.getElementById('offsetMs');
+  var offsetLocalEl = document.getElementById('offsetLocal');
   var timer = null;
+
+  var TZ_LIST = [
+    { city: '北京', zone: 'Asia/Shanghai' },
+    { city: '东京', zone: 'Asia/Tokyo' },
+    { city: '伦敦', zone: 'Europe/London' },
+    { city: '巴黎', zone: 'Europe/Paris' },
+    { city: '纽约', zone: 'America/New_York' },
+    { city: '洛杉矶', zone: 'America/Los_Angeles' },
+    { city: '悉尼', zone: 'Australia/Sydney' },
+    { city: '圣保罗', zone: 'America/Sao_Paulo' }
+  ];
+  var zoneFormatters = {};
+  var offsetDir = 1;
 
   function pad(n) { return String(n).padStart(2, '0'); }
 
@@ -227,6 +288,127 @@
     nowSecEl.textContent = String(Math.floor(ms / 1000));
     nowMsEl.textContent = String(ms);
     localNowEl.textContent = formatLocal(now);
+    // 时区对照处于「基于当前时刻」时，跟随每秒时钟一起刷新
+    if (!tsInput.value.trim()) renderZones(null, now);
+  }
+
+  function zoneFormatter(zone) {
+    if (!zoneFormatters[zone]) {
+      try {
+        zoneFormatters[zone] = new Intl.DateTimeFormat('zh-CN', {
+          timeZone: zone, hourCycle: 'h23',
+          year: 'numeric', month: '2-digit', day: '2-digit',
+          hour: '2-digit', minute: '2-digit'
+        });
+      } catch (e) {
+        zoneFormatters[zone] = null;
+      }
+    }
+    return zoneFormatters[zone];
+  }
+
+  function formatInZone(date, zone) {
+    var fmt = zoneFormatter(zone);
+    if (!fmt) return '';
+    var map = {};
+    try {
+      fmt.formatToParts(date).forEach(function (part) { map[part.type] = part.value; });
+    } catch (e) { return ''; }
+    if (!map.year) return '';
+    var hour = map.hour === '24' ? '00' : map.hour;
+    return map.year + '-' + map.month + '-' + map.day + ' ' + hour + ':' + map.minute;
+  }
+
+  function buildZoneRows() {
+    var frag = document.createDocumentFragment();
+    TZ_LIST.forEach(function (item) {
+      var row = document.createElement('div');
+      row.className = 'row';
+      var label = document.createElement('span');
+      label.textContent = item.city;
+      var val = document.createElement('b');
+      val.className = 'empty';
+      val.setAttribute('data-zone', item.zone);
+      val.textContent = '—';
+      row.appendChild(label);
+      row.appendChild(val);
+      frag.appendChild(row);
+    });
+    tzRowsEl.appendChild(frag);
+  }
+
+  // date 为 Date 时按输入值渲染；null 时按当前时刻；false 时清空
+  // baseDate 供每秒刷新时传入与顶部时钟相同的时刻，避免跨秒边界不一致
+  function renderZones(date, baseDate) {
+    var cells = tzRowsEl.querySelectorAll('b[data-zone]');
+    if (date === false) {
+      if (tzNoteEl.textContent) tzNoteEl.textContent = '';
+      cells.forEach(function (b) {
+        if (b.textContent !== '—') b.textContent = '—';
+        b.classList.add('empty');
+      });
+      return;
+    }
+    var note = date ? '基于输入值' : '基于当前时刻';
+    if (tzNoteEl.textContent !== note) tzNoteEl.textContent = note;
+    var base = date || baseDate || new Date();
+    cells.forEach(function (b) {
+      var text = formatInZone(base, b.getAttribute('data-zone')) || '—';
+      // 值未变化时不触碰 DOM，避免每秒无谓重绘
+      if (b.textContent !== text) b.textContent = text;
+      b.classList.toggle('empty', text === '—');
+    });
+  }
+
+  function recalcOffset() {
+    var raw = offsetNumEl.value.trim();
+    if (!raw) {
+      setRow(offsetSecEl, '');
+      setRow(offsetMsEl, '');
+      setRow(offsetLocalEl, '');
+      return;
+    }
+    var num = Number(raw);
+    var unit = Number(offsetUnitEl.value);
+    if (!Number.isFinite(num) || num < 0 || !unit) {
+      setRow(offsetSecEl, '');
+      setRow(offsetMsEl, '');
+      setRow(offsetLocalEl, '');
+      return;
+    }
+    var ms = Date.now() + offsetDir * num * unit;
+    var date = new Date(ms);
+    if (Number.isNaN(date.getTime())) {
+      setRow(offsetSecEl, '');
+      setRow(offsetMsEl, '');
+      setRow(offsetLocalEl, '');
+      return;
+    }
+    setRow(offsetSecEl, String(Math.floor(ms / 1000)));
+    setRow(offsetMsEl, String(ms));
+    setRow(offsetLocalEl, formatLocal(date));
+  }
+
+  // 点击结果值复制，并以行背景闪烁作为反馈
+  function copyRowValue(el) {
+    var text = el.textContent;
+    var row = el.closest ? el.closest('.row') : null;
+    function feedback(ok) {
+      if (!row) return;
+      row.classList.remove('flash');
+      void row.offsetWidth;
+      row.classList.toggle('flash', ok);
+      window.setTimeout(function () { row.classList.remove('flash'); }, 600);
+    }
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(function () {
+        feedback(true);
+      }).catch(function () {
+        feedback(legacyCopy(text));
+      });
+      return;
+    }
+    feedback(legacyCopy(text));
   }
 
   function initTimezone() {
@@ -263,6 +445,7 @@
       setRow(outLocalEl, '');
       setRow(outUtcEl, '');
       setRow(outRelEl, '');
+      renderZones(null);
       return;
     }
     var parsed = parseTimestamp(raw);
@@ -271,12 +454,14 @@
       setRow(outLocalEl, '');
       setRow(outUtcEl, '');
       setRow(outRelEl, '');
+      renderZones(false);
       return;
     }
     detectEl.textContent = '已识别为' + parsed.unit + '级时间戳';
     setRow(outLocalEl, formatLocal(parsed.date));
     setRow(outUtcEl, formatUtc(parsed.date));
     setRow(outRelEl, relative(parsed.date));
+    renderZones(parsed.date);
   }
 
   function renderDate() {
@@ -349,6 +534,16 @@
   pasteNowBtn.addEventListener('click', fillCurrent);
   copySecBtn.addEventListener('click', function () { copyText(outSecEl.textContent === '—' ? '' : outSecEl.textContent, copySecBtn); });
   copyMsBtn.addEventListener('click', function () { copyText(outMsEl.textContent === '—' ? '' : outMsEl.textContent, copyMsBtn); });
+  offsetAddBtn.addEventListener('click', function () { offsetDir = 1; recalcOffset(); });
+  offsetSubBtn.addEventListener('click', function () { offsetDir = -1; recalcOffset(); });
+  offsetNumEl.addEventListener('input', recalcOffset);
+  offsetUnitEl.addEventListener('change', recalcOffset);
+  document.addEventListener('click', function (event) {
+    var target = event.target;
+    if (target && target.tagName === 'B' && target.closest('.row') && !target.classList.contains('empty')) {
+      copyRowValue(target);
+    }
+  });
 
   function startTimer() {
     if (timer) return;
@@ -368,6 +563,9 @@
   });
 
   initTimezone();
+  buildZoneRows();
+  renderZones(null);
+  recalcOffset();
   startTimer();
 
   var now = new Date();
