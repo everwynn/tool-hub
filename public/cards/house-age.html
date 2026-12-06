@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>房龄计算器 · HTML 卡片</title>
+<meta name="description" content="输入小区建成时间，算出房龄、剩余产权年限、贷款年限参考与房龄档位，附查房龄的 3 个常见误区，单文件离线可用">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  :root {
+    color-scheme: light dark;
+    --bg: #f1f5f9;
+    --surface: #ffffff;
+    --surface-2: #f8fafc;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --muted: #64748b;
+    --accent: #059669;
+    --accent-soft: rgba(16, 185, 129, .12);
+    --on-accent: #ffffff;
+    --warn: #b45309;
+    --warn-soft: rgba(217, 119, 6, .12);
+    --shadow: 0 1px 2px rgba(15, 23, 42, .05), 0 10px 28px -18px rgba(15, 23, 42, .28);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #020617;
+      --surface: #0f172a;
+      --surface-2: #131f36;
+      --border: #1e293b;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #34d399;
+      --accent-soft: rgba(52, 211, 153, .14);
+      --on-accent: #052e16;
+      --warn: #fbbf24;
+      --warn-soft: rgba(251, 191, 36, .14);
+      --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 14px 34px -20px rgba(0, 0, 0, .9);
+    }
+  }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .app { max-width: 560px; margin: 0 auto; padding: 20px 16px 40px; }
+  .head { margin-bottom: 16px; }
+  .head h1 { margin: 0; font-size: 19px; letter-spacing: .01em; }
+  .head p { margin: 5px 0 0; font-size: 12px; color: var(--muted); }
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    box-shadow: var(--shadow);
+    padding: 16px;
+    margin-bottom: 12px;
+  }
+  .label { font-size: 12px; color: var(--muted); }
+  h2 { margin: 0 0 10px; font-size: 14px; font-weight: 600; }
+  h2 + .seg { margin-bottom: 0; }
+  .input-bar { display: flex; gap: 8px; align-items: center; }
+  .input-bar input {
+    width: 96px; flex: none; height: 42px;
+    padding: 0 8px;
+    border: 1px solid var(--border); border-radius: 10px;
+    background: var(--surface-2); color: var(--text);
+    font-family: inherit; font-size: 16px; font-weight: 600;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    -moz-appearance: textfield;
+    appearance: textfield;
+  }
+  .input-bar input::-webkit-outer-spin-button,
+  .input-bar input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  .input-bar .unit { flex: none; font-size: 13px; color: var(--muted); }
+  .input-bar select {
+    flex: 1; min-width: 0; height: 42px; padding: 0 10px;
+    border: 1px solid var(--border); border-radius: 10px;
+    background: var(--surface-2); color: var(--text);
+    font-family: inherit; font-size: 14px;
+    cursor: pointer;
+  }
+  input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; }
+  .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .segbtn {
+    height: 38px;
+    border: 1px solid var(--border); border-radius: 9px;
+    background: var(--surface-2); color: var(--muted);
+    font-family: inherit; font-size: 13px;
+    cursor: pointer;
+    transition: border-color .2s, background-color .2s, color .2s;
+  }
+  .segbtn:hover { border-color: var(--accent); }
+  .segbtn.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .segbtn:active { transform: scale(.98); }
+  .result .big {
+    margin: 6px 0 8px;
+    font-size: 32px;
+    font-weight: 700;
+    letter-spacing: .01em;
+    font-variant-numeric: tabular-nums;
+    color: var(--accent);
+    line-height: 1.15;
+  }
+  .result .sub {
+    display: flex; align-items: center; gap: 8px;
+    flex-wrap: wrap;
+    font-size: 12px; color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .badge {
+    display: inline-block;
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 11px; font-weight: 600;
+    background: var(--accent-soft); color: var(--accent);
+  }
+  .badge.b-mid { background: var(--surface-2); color: var(--muted); border: 1px solid var(--border); }
+  .badge.b-old { background: var(--warn-soft); color: var(--warn); }
+  .rows { margin-top: 12px; display: grid; gap: 6px; }
+  .row {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+    padding: 8px 10px;
+    border-radius: 9px;
+    background: var(--surface-2);
+    font-size: 13px;
+  }
+  .row span { flex: none; color: var(--muted); font-size: 12px; }
+  .row b { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; word-break: break-all; }
+  .row b.empty { color: var(--muted); font-weight: 400; }
+  .tips { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.75; color: var(--muted); }
+  .tips li + li { margin-top: 6px; }
+  .tips b { color: var(--text); font-weight: 600; }
+  .hint { margin: 14px 0 0; text-align: center; font-size: 12px; line-height: 1.6; color: var(--muted); }
+</style>
+</head>
+<body>
+<main class="app">
+  <header class="head">
+    <h1>房龄计算器</h1>
+    <p>输入小区建成时间 · 算房龄、剩余产权与贷款年限参考</p>
+  </header>
+
+  <section class="panel" aria-label="输入">
+    <h2>小区建成时间</h2>
+    <div class="input-bar">
+      <input id="yearInput" type="number" inputmode="numeric" min="1950" max="2100" value="2015" aria-label="建成年份">
+      <span class="unit">年</span>
+      <select id="monthInput" aria-label="建成月份">
+        <option value="0" selected>月份不定（按年中估算）</option>
+        <option value="1">1 月</option>
+        <option value="2">2 月</option>
+        <option value="3">3 月</option>
+        <option value="4">4 月</option>
+        <option value="5">5 月</option>
+        <option value="6">6 月</option>
+        <option value="7">7 月</option>
+        <option value="8">8 月</option>
+        <option value="9">9 月</option>
+        <option value="10">10 月</option>
+        <option value="11">11 月</option>
+        <option value="12">12 月</option>
+      </select>
+    </div>
+    <h2 style="margin-top:14px">产权年限</h2>
+    <div class="seg" role="group" aria-label="产权年限">
+      <button class="segbtn on" type="button" data-term="70">住宅 70 年</button>
+      <button class="segbtn" type="button" data-term="50">综合 50 年</button>
+      <button class="segbtn" type="button" data-term="40">商业 40 年</button>
+    </div>
+  </section>
+
+  <section class="panel result" aria-label="计算结果">
+    <div class="label">房龄（截至今天）</div>
+    <div class="big" id="ageBig">—</div>
+    <div class="sub">
+      <span class="badge b-mid" id="ageBadge">—</span>
+      <span id="bornText"></span>
+    </div>
+    <div class="rows">
+      <div class="row"><span>剩余产权（参考）</span><b class="empty" id="leftTerm">—</b></div>
+      <div class="row"><span>贷款年限参考</span><b class="empty" id="loanTerm">—</b></div>
+      <div class="row"><span>产权到期参考年</span><b class="empty" id="endYear">—</b></div>
+    </div>
+  </section>
+
+  <section class="panel" aria-label="常见误区">
+    <h2>查房龄的 3 个常见误区</h2>
+    <ul class="tips">
+      <li><b>70 年产权从拿地起算</b>：不是建成、也不是收房那天。以房产证上的「土地使用期限终止日期」为准，实际剩余年限通常比本页估算更少。</li>
+      <li><b>「满二 / 满五」不看房龄</b>：看房产证登记日期或契税完税日期，和建成年份无关。</li>
+      <li><b>房龄看竣工备案，不看开盘</b>：分多期建设的小区，各栋楼建成年代可能相差数年，要查具体楼栋的竣工时间。</li>
+    </ul>
+  </section>
+
+  <p class="hint">结果仅为参考估算，实际以房产证、不动产登记与银行政策为准。<br>单文件页面，可下载到本地离线使用。</p>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  var yearInput = document.getElementById('yearInput');
+  var monthInput = document.getElementById('monthInput');
+  var ageBig = document.getElementById('ageBig');
+  var ageBadge = document.getElementById('ageBadge');
+  var bornText = document.getElementById('bornText');
+  var leftTermEl = document.getElementById('leftTerm');
+  var loanTermEl = document.getElementById('loanTerm');
+  var endYearEl = document.getElementById('endYear');
+  var segBtns = document.querySelectorAll('.segbtn');
+  var termYears = 70;
+
+  function setRow(el, text) {
+    el.textContent = text || '—';
+    el.classList.toggle('empty', !text);
+  }
+
+  // 满月数：建成月视为该月已建成
+  function monthsBetween(y, m, base) {
+    return (base.getFullYear() - y) * 12 + (base.getMonth() + 1 - m);
+  }
+
+  function fmtYM(months) {
+    var y = Math.floor(months / 12);
+    var m = months % 12;
+    if (y && m) return y + ' 年 ' + m + ' 个月';
+    if (y) return y + ' 年';
+    return m + ' 个月';
+  }
+
+  function setBadge(text, cls) {
+    ageBadge.textContent = text;
+    ageBadge.className = 'badge' + (cls ? ' ' + cls : '');
+  }
+
+  function clearAll() {
+    ageBig.textContent = '—';
+    setBadge('—', 'b-mid');
+    bornText.textContent = '';
+    setRow(leftTermEl, '');
+    setRow(loanTermEl, '');
+    setRow(endYearEl, '');
+  }
+
+  function render() {
+    var base = new Date();
+    var y = parseInt(yearInput.value, 10);
+    var mRaw = parseInt(monthInput.value, 10);
+    var estimated = mRaw === 0;
+    var m = estimated ? 6 : mRaw;
+
+    if (!y || Number.isNaN(y) || y < 1900 || y > 2100) {
+      clearAll();
+      return;
+    }
+
+    var future = y > base.getFullYear() || (y === base.getFullYear() && m > base.getMonth() + 1);
+    var months = future ? 0 : monthsBetween(y, m, base);
+    var ageY = Math.floor(months / 12);
+
+    bornText.textContent = y + ' 年' + (estimated ? '（月份按年中估算）' : ' ' + m + ' 月');
+
+    if (future) {
+      ageBig.textContent = '尚未建成';
+      setBadge('期房 · 按预计建成算', 'b-mid');
+    } else {
+      ageBig.textContent = fmtYM(months);
+      if (months <= 60) {
+        setBadge('次新房（5 年内）', '');
+      } else if (months <= 240) {
+        setBadge('成熟小区（6–20 年）', 'b-mid');
+      } else {
+        setBadge('老旧小区（20 年以上）', 'b-old');
+      }
+    }
+
+    // 剩余产权：产权年限减去房龄月数
+    var leftMonths = termYears * 12 - months;
+    if (leftMonths > 0) {
+      setRow(leftTermEl, '约 ' + fmtYM(leftMonths));
+    } else {
+      setRow(leftTermEl, '已到期 ' + fmtYM(-leftMonths) + '（按建成时间粗算）');
+    }
+
+    // 贷款年限参考：常见规则「房龄 + 贷款年限 ≤ 50」，房贷最长 30 年
+    var limit = future ? 30 : Math.min(30, 50 - ageY);
+    if (!future && limit < 1) {
+      setRow(loanTermEl, '房龄过长，多数银行难放贷');
+    } else {
+      setRow(loanTermEl, '最多 ' + limit + ' 年（以银行政策为准）');
+    }
+
+    // 产权到期参考年：实际从拿地起算，会比该值更早
+    setRow(endYearEl, (y + termYears) + ' 年（按建成时间粗算）');
+  }
+
+  yearInput.addEventListener('input', render);
+  monthInput.addEventListener('change', render);
+  for (var i = 0; i < segBtns.length; i++) {
+    segBtns[i].addEventListener('click', function (event) {
+      var btn = event.currentTarget;
+      termYears = parseInt(btn.getAttribute('data-term'), 10);
+      for (var j = 0; j < segBtns.length; j++) {
+        segBtns[j].classList.toggle('on', segBtns[j] === btn);
+      }
+      render();
+    });
+  }
+
+  render();
+})();
+</script>
+</body>
+</html>

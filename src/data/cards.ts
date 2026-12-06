@@ -108,6 +108,14 @@ export const cards: HtmlCard[] = [
     category: 'tool',
   },
   {
+    slug: 'house-age',
+    name: '房龄计算器',
+    icon: '🏠',
+    desc: '输入小区建成时间（年/月），算出房龄、房龄档位（次新房/成熟/老旧）、剩余产权年限与贷款年限参考，并附「70 年产权从拿地起算」等 3 个查房龄常见误区。结果仅为参考，以房产证与银行政策为准，单文件离线可用。',
+    tags: ['房龄计算', '剩余产权', '贷款年限'],
+    category: 'tool',
+  },
+  {
     slug: 'math-parallelogram',
     name: '平行四边形面积',
     icon: '📐',
