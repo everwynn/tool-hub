@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>三角形面积 · 图解数学</title>
+<style>
+  :root {
+    --bg: #f1f5f9;
+    --card: #ffffff;
+    --ink: #0f172a;
+    --muted: #64748b;
+    --line: #e2e8f0;
+    --soft: #f8fafc;
+    --chip: #e2e8f0;
+    --brand: #2563eb;
+    --brand-ink: #1d4ed8;
+    --board: #eff6ff;
+    --rest: #dbeafe;
+    --rest-line: #2563eb;
+    --alt: #fde68a;
+    --alt-line: #d97706;
+    --ok: #047857;
+    --ok-bg: #ecfdf5;
+    --ok-line: #a7f3d0;
+    --danger: #ef4444;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #020617;
+      --card: #0f172a;
+      --ink: #e2e8f0;
+      --muted: #94a3b8;
+      --line: #1e293b;
+      --soft: #111c31;
+      --chip: #1e293b;
+      --brand: #3b82f6;
+      --brand-ink: #93c5fd;
+      --board: #0b1220;
+      --rest: #1e3a8a;
+      --rest-line: #60a5fa;
+      --alt: #78350f;
+      --alt-line: #fbbf24;
+      --ok: #6ee7b7;
+      --ok-bg: #052e2b;
+      --ok-line: #065f46;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px 14px 48px;
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.65 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .card {
+    max-width: 760px;
+    margin: 0 auto;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    padding: 22px;
+    box-shadow: 0 12px 34px -20px rgba(15, 23, 42, .3);
+  }
+  .tag {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .02em;
+    color: #fff;
+    background: var(--brand);
+    padding: 3px 10px;
+    border-radius: 999px;
+  }
+  h1 { font-size: 24px; line-height: 1.3; margin: 10px 0 6px; }
+  .q { margin: 0 0 16px; color: var(--muted); font-size: 15px; }
+
+  .stage {
+    background: var(--board);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 4px;
+    overflow: hidden;
+  }
+  svg { display: block; width: 100%; height: auto; }
+  /* SVG 元素不识别 HTML 的 hidden 属性，需要显式落地为 display:none */
+  svg [hidden] { display: none; }
+
+  .tri-a { fill: var(--rest); stroke: var(--rest-line); stroke-width: 2; }
+  .tri-b { fill: var(--alt); stroke: var(--alt-line); stroke-width: 2; opacity: .95; }
+  .outline { fill: none; stroke: var(--muted); stroke-width: 2; stroke-dasharray: 7 6; }
+  .dim-line { stroke: var(--muted); stroke-width: 1.5; }
+  .dim-line.dashed { stroke-dasharray: 5 5; }
+  .dim-tick { stroke: var(--muted); stroke-width: 1.5; }
+  .dim-text { font-size: 13px; font-weight: 600; fill: var(--muted); }
+  .para-text { font-size: 14px; font-weight: 600; fill: var(--ok); }
+
+  .stats {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    padding: 9px 8px 5px;
+  }
+  .stat {
+    font-size: 13px;
+    color: var(--muted);
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 3px 11px;
+  }
+  .stat b { color: var(--ink); font-variant-numeric: tabular-nums; }
+  .stat.done { color: var(--ok); border-color: var(--ok-line); background: var(--ok-bg); }
+  .stat.done b { color: var(--ok); }
+
+  .stepper { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 2px; }
+  .step {
+    font-size: 12px;
+    padding: 3px 11px;
+    border-radius: 999px;
+    background: var(--chip);
+    color: var(--muted);
+    transition: background .25s, color .25s;
+  }
+  .step.on { background: var(--brand); color: #fff; }
+
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 12px 0 2px; }
+  button {
+    appearance: none;
+    border: 0;
+    border-radius: 999px;
+    background: var(--brand);
+    color: #fff;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    padding: 10px 20px;
+    cursor: pointer;
+    transition: background .2s, transform .1s;
+  }
+  button:hover { background: var(--brand-ink); }
+  button:active { transform: scale(.97); }
+  button.ghost {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--line);
+    padding: 9px 16px;
+    font-weight: 500;
+  }
+  button.ghost:hover { color: var(--ink); background: var(--soft); }
+  button.ghost.playing { color: var(--danger); border-color: var(--danger); }
+
+  .adjust {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--muted);
+    padding: 7px 12px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--soft);
+  }
+  .adjust input { width: 72px; accent-color: var(--brand); margin: 0; }
+  .adjust output { font-variant-numeric: tabular-nums; color: var(--ink); font-weight: 600; min-width: 12px; }
+
+  .line {
+    min-height: 52px;
+    margin: 12px 0 0;
+    padding: 12px 14px;
+    background: var(--soft);
+    border-left: 3px solid var(--brand);
+    border-radius: 10px;
+    font-size: 15px;
+    transition: color .2s;
+  }
+
+  .result {
+    margin-top: 14px;
+    padding: 16px 18px;
+    border-radius: 14px;
+    background: var(--ok-bg);
+    border: 1px solid var(--ok-line);
+    animation: pop .35s ease both;
+  }
+  @keyframes pop {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
+  .result-k { font-size: 12px; font-weight: 700; letter-spacing: .14em; color: var(--ok); }
+  .formula { margin: 6px 0 2px; font-size: 19px; font-weight: 700; }
+  .calc { margin: 0; color: var(--muted); font-size: 15px; font-variant-numeric: tabular-nums; }
+  .note { margin: 8px 0 0; font-size: 14px; color: var(--ok); }
+  .hint { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+
+  .foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 16px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .foot button { padding: 6px 13px; font-size: 13px; }
+
+  @media (max-width: 520px) {
+    .card { padding: 16px; border-radius: 16px; }
+    h1 { font-size: 20px; }
+    .controls { gap: 9px; }
+  }
+</style>
+</head>
+<body>
+<main class="card">
+  <header>
+    <span class="tag">五年级上 · 三角形的面积</span>
+    <h1>三角形面积</h1>
+    <p class="q">底 6 厘米、高 4 厘米的三角形，面积怎么算？复制一个拼拼看。</p>
+  </header>
+
+  <section class="stage" aria-label="两个全等三角形拼成平行四边形的演示">
+    <svg id="board" viewBox="0 0 640 340" role="img" aria-label="把一个三角形复制、翻转 180 度，和原三角形拼成平行四边形">
+      <polygon id="outline" class="outline" hidden></polygon>
+      <path id="triA" class="tri-a"></path>
+      <path id="triB" class="tri-b" hidden></path>
+      <g id="labels">
+        <line id="baseLine" class="dim-line"></line>
+        <line id="baseT1" class="dim-tick"></line>
+        <line id="baseT2" class="dim-tick"></line>
+        <text id="baseText" class="dim-text" text-anchor="middle"></text>
+        <line id="heightLine" class="dim-line dashed"></line>
+        <rect id="rightAngle" class="dim-line" fill="none"></rect>
+        <text id="heightText" class="dim-text" text-anchor="middle"></text>
+        <text id="paraText" class="para-text" text-anchor="middle" hidden></text>
+      </g>
+    </svg>
+    <div class="stats" aria-live="polite">
+      <span class="stat">底 <b id="baseNow">6</b> 厘米</span>
+      <span class="stat">高 <b id="heightNow">4</b> 厘米</span>
+      <span class="stat" id="areaStat">面积 <b id="areaNow">?</b> 平方厘米</span>
+    </div>
+  </section>
+
+  <div class="stepper" aria-hidden="true">
+    <span class="step on" id="step1">1 看图形</span>
+    <span class="step" id="step2">2 拼一拼</span>
+    <span class="step" id="step3">3 结论</span>
+  </div>
+
+  <section class="controls">
+    <button id="action" type="button">🔁 拼一拼</button>
+    <button id="auto" class="ghost" type="button">▶ 自动演示</button>
+    <label class="adjust">底
+      <input id="baseIn" type="range" min="3" max="8" step="1" value="6" aria-label="调整底的长度">
+      <output id="baseVal">6</output>
+    </label>
+    <label class="adjust">高
+      <input id="heightIn" type="range" min="2" max="5" step="1" value="4" aria-label="调整高的长度">
+      <output id="heightVal">4</output>
+    </label>
+  </section>
+
+  <p class="line" id="line" aria-live="polite">一个三角形，底 6 厘米、高 4 厘米。点「拼一拼」，看看两个一样的三角形能拼成什么。</p>
+
+  <section class="result" id="result" hidden>
+    <div class="result-k">结论</div>
+    <p class="formula">三角形面积 = 底 × 高 ÷ 2</p>
+    <p class="calc" id="calc">S = 6 × 4 ÷ 2 = 12（平方厘米）</p>
+    <p class="note" id="note">两个完全一样的三角形拼成平行四边形（面积 24），三角形正好是它的一半。</p>
+    <p class="hint">口诀：底乘高，除以 2。易错：别忘了 ÷2；底和高必须互相对应、互相垂直。</p>
+  </section>
+
+  <footer class="foot">
+    <span>图解数学 · 卡片 6 / 9</span>
+    <button class="ghost" id="reset" type="button">↺ 重置</button>
+  </footer>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  var GRID = 40;            /* 1 格 = 40px = 1 厘米 */
+  var X0 = 150, YBASE = 250, S = 60;   /* 底边左端、底边高度、顶点水平偏移 */
+
+  var baseN = 6;            /* 底（厘米）3~8 */
+  var heightN = 4;          /* 高（厘米）2~5 */
+  var state = 'single';     /* single | joining | pair */
+  var joining = false;
+  var rafId = null;
+  var autoTimers = [];
+  var autoPlaying = false;
+
+  var triA = document.getElementById('triA');
+  var triB = document.getElementById('triB');
+  var outline = document.getElementById('outline');
+  var baseLine = document.getElementById('baseLine');
+  var baseT1 = document.getElementById('baseT1');
+  var baseT2 = document.getElementById('baseT2');
+  var baseText = document.getElementById('baseText');
+  var heightLine = document.getElementById('heightLine');
+  var rightAngle = document.getElementById('rightAngle');
+  var heightText = document.getElementById('heightText');
+  var paraText = document.getElementById('paraText');
+  var baseNow = document.getElementById('baseNow');
+  var heightNow = document.getElementById('heightNow');
+  var areaStat = document.getElementById('areaStat');
+  var areaNow = document.getElementById('areaNow');
+  var baseIn = document.getElementById('baseIn');
+  var heightIn = document.getElementById('heightIn');
+  var baseVal = document.getElementById('baseVal');
+  var heightVal = document.getElementById('heightVal');
+  var actionBtn = document.getElementById('action');
+  var autoBtn = document.getElementById('auto');
+  var resetBtn = document.getElementById('reset');
+  var lineEl = document.getElementById('line');
+  var resultEl = document.getElementById('result');
+  var calcEl = document.getElementById('calc');
+  var noteEl = document.getElementById('note');
+  var step1 = document.getElementById('step1');
+  var step2 = document.getElementById('step2');
+  var step3 = document.getElementById('step3');
+
+  function f(v) {
+    return Math.round(v * 100) / 100;
+  }
+
+  /* SVG 元素没有 hidden IDL 属性，必须显式增删 attribute */
+  function toggle(node, visible) {
+    if (visible) {
+      node.removeAttribute('hidden');
+    } else {
+      node.setAttribute('hidden', '');
+    }
+  }
+
+  function easeInOut(p) {
+    return p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+  }
+
+  function dims() {
+    return { b: baseN * GRID, h: heightN * GRID };
+  }
+
+  function triPath(d) {
+    return 'M' + X0 + ',' + YBASE
+      + ' L' + (X0 + d.b) + ',' + YBASE
+      + ' L' + (X0 + S) + ',' + (YBASE - d.h) + ' Z';
+  }
+
+  function center() {
+    var d = dims();
+    return { cx: X0 + d.b / 2, cy: YBASE - d.h / 2 };
+  }
+
+  function setStep(n) {
+    step1.className = 'step' + (n === 1 ? ' on' : '');
+    step2.className = 'step' + (n === 2 ? ' on' : '');
+    step3.className = 'step' + (n === 3 ? ' on' : '');
+  }
+
+  function bTransform(p) {
+    var c = center();
+    var e = easeInOut(p);
+    var dx = -90 + (S + 90) * e;
+    var dy = -70 + 70 * e;
+    var deg = 180 * e;
+    return 'translate(' + f(dx) + ',' + f(dy) + ') rotate(' + f(deg) + ',' + f(c.cx) + ',' + f(c.cy) + ')';
+  }
+
+  function layout() {
+    var d = dims();
+    var path = triPath(d);
+    triA.setAttribute('d', path);
+    triB.setAttribute('d', path);
+
+    baseLine.setAttribute('x1', X0);
+    baseLine.setAttribute('x2', X0 + d.b);
+    baseLine.setAttribute('y1', YBASE + 24);
+    baseLine.setAttribute('y2', YBASE + 24);
+    baseT1.setAttribute('x1', X0);
+    baseT1.setAttribute('x2', X0);
+    baseT1.setAttribute('y1', YBASE + 18);
+    baseT1.setAttribute('y2', YBASE + 30);
+    baseT2.setAttribute('x1', X0 + d.b);
+    baseT2.setAttribute('x2', X0 + d.b);
+    baseT2.setAttribute('y1', YBASE + 18);
+    baseT2.setAttribute('y2', YBASE + 30);
+    baseText.setAttribute('x', X0 + d.b / 2);
+    baseText.setAttribute('y', YBASE + 48);
+    baseText.textContent = '底 = ' + baseN + ' 厘米';
+
+    heightLine.setAttribute('x1', X0 + S);
+    heightLine.setAttribute('x2', X0 + S);
+    heightLine.setAttribute('y1', YBASE - d.h);
+    heightLine.setAttribute('y2', YBASE);
+    rightAngle.setAttribute('x', X0 + S + 2);
+    rightAngle.setAttribute('y', YBASE - 10);
+    rightAngle.setAttribute('width', 8);
+    rightAngle.setAttribute('height', 8);
+    heightText.setAttribute('x', X0 + S - 12);
+    heightText.setAttribute('y', YBASE - d.h / 2);
+    heightText.setAttribute('transform', 'rotate(-90 ' + (X0 + S - 12) + ' ' + (YBASE - d.h / 2) + ')');
+    heightText.textContent = '高 = ' + heightN + ' 厘米';
+
+    outline.setAttribute('points',
+      X0 + ',' + YBASE + ' '
+      + (X0 + d.b) + ',' + YBASE + ' '
+      + (X0 + d.b + S) + ',' + (YBASE - d.h) + ' '
+      + (X0 + S) + ',' + (YBASE - d.h));
+    paraText.setAttribute('x', 320);
+    paraText.setAttribute('y', 48);
+    paraText.textContent = '平行四边形面积 = ' + baseN + ' × ' + heightN + ' = ' + (baseN * heightN);
+  }
+
+  function lineForState() {
+    if (joining) {
+      return '正在把复制的三角形翻转 180°，和原三角形拼在一起……';
+    }
+    if (state === 'single') {
+      return '一个三角形，底 ' + baseN + ' 厘米、高 ' + heightN + ' 厘米。点「拼一拼」，看看两个一样的三角形能拼成什么。';
+    }
+    return '拼成了平行四边形：底 ' + baseN + '、高 ' + heightN + '，面积 ' + (baseN * heightN)
+      + '。三角形正好是它的一半：' + (baseN * heightN) + ' ÷ 2 = ' + (baseN * heightN / 2) + '。';
+  }
+
+  function render() {
+    baseNow.textContent = String(baseN);
+    heightNow.textContent = String(heightN);
+    areaNow.textContent = state === 'pair' ? String(baseN * heightN / 2) : '?';
+    areaStat.className = 'stat' + (state === 'pair' ? ' done' : '');
+
+    actionBtn.textContent = state === 'pair' ? '↺ 重新来' : '🔁 拼一拼';
+    toggle(outline, state === 'pair');
+    toggle(paraText, state === 'pair');
+    toggle(triB, state !== 'single');
+    resultEl.hidden = state !== 'pair';
+
+    if (state === 'pair') {
+      calcEl.textContent = 'S = ' + baseN + ' × ' + heightN + ' ÷ 2 = ' + (baseN * heightN / 2) + '（平方厘米）';
+      noteEl.textContent = '两个完全一样的三角形拼成平行四边形（面积 ' + (baseN * heightN)
+        + '），三角形正好是它的一半。';
+    }
+
+    setStep(joining ? 2 : (state === 'pair' ? 3 : 1));
+    lineEl.textContent = lineForState();
+  }
+
+  function cancelJoin() {
+    if (rafId !== null) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+    joining = false;
+  }
+
+  function join() {
+    if (state !== 'single' || joining) { return; }
+    state = 'joining';
+    joining = true;
+    toggle(triB, true);
+    triB.setAttribute('transform', bTransform(0));
+    render();
+    var t0 = null;
+    function step(t) {
+      if (t0 === null) { t0 = t; }
+      var p = Math.min((t - t0) / 1100, 1);
+      triB.setAttribute('transform', bTransform(p));
+      if (p < 1) {
+        rafId = requestAnimationFrame(step);
+      } else {
+        rafId = null;
+        joining = false;
+        state = 'pair';
+        render();
+        if (autoPlaying) {
+          autoTimers.push(setTimeout(function () {
+            clearAutoTimers();
+            setAutoUi(false);
+          }, 1700));
+        }
+      }
+    }
+    rafId = requestAnimationFrame(step);
+  }
+
+  function clearAutoTimers() {
+    for (var i = 0; i < autoTimers.length; i++) {
+      clearTimeout(autoTimers[i]);
+    }
+    autoTimers = [];
+  }
+
+  function setAutoUi(playing) {
+    autoPlaying = playing;
+    autoBtn.textContent = playing ? '■ 停止播放' : '▶ 自动演示';
+    autoBtn.className = 'ghost' + (playing ? ' playing' : '');
+  }
+
+  function stopAuto() {
+    clearAutoTimers();
+    setAutoUi(false);
+  }
+
+  function resetAll() {
+    stopAuto();
+    cancelJoin();
+    state = 'single';
+    baseN = 6;
+    heightN = 4;
+    baseIn.value = '6';
+    heightIn.value = '4';
+    baseVal.textContent = '6';
+    heightVal.textContent = '4';
+    triB.setAttribute('transform', '');
+    layout();
+    render();
+  }
+
+  function playAuto() {
+    if (autoPlaying) {
+      stopAuto();
+      return;
+    }
+    resetAll();
+    setAutoUi(true);
+    autoTimers.push(setTimeout(function () {
+      join();
+    }, 500));
+  }
+
+  actionBtn.addEventListener('click', function () {
+    stopAuto();
+    if (joining) { return; }
+    if (state === 'pair') {
+      resetAll();
+    } else {
+      join();
+    }
+  });
+
+  baseIn.addEventListener('input', function () {
+    stopAuto();
+    cancelJoin();
+    state = 'single';
+    baseN = Number(baseIn.value);
+    baseVal.textContent = String(baseN);
+    triB.setAttribute('transform', '');
+    layout();
+    render();
+  });
+
+  heightIn.addEventListener('input', function () {
+    stopAuto();
+    cancelJoin();
+    state = 'single';
+    heightN = Number(heightIn.value);
+    heightVal.textContent = String(heightN);
+    triB.setAttribute('transform', '');
+    layout();
+    render();
+  });
+
+  resetBtn.addEventListener('click', resetAll);
+  autoBtn.addEventListener('click', playAuto);
+
+  layout();
+  render();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>圆的周长 · 图解数学</title>
+<style>
+  :root {
+    --bg: #f1f5f9;
+    --card: #ffffff;
+    --ink: #0f172a;
+    --muted: #64748b;
+    --line: #e2e8f0;
+    --soft: #f8fafc;
+    --chip: #e2e8f0;
+    --brand: #2563eb;
+    --brand-ink: #1d4ed8;
+    --board: #eff6ff;
+    --rest: #dbeafe;
+    --rest-line: #2563eb;
+    --alt-line: #d97706;
+    --ok: #047857;
+    --ok-bg: #ecfdf5;
+    --ok-line: #a7f3d0;
+    --danger: #ef4444;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #020617;
+      --card: #0f172a;
+      --ink: #e2e8f0;
+      --muted: #94a3b8;
+      --line: #1e293b;
+      --soft: #111c31;
+      --chip: #1e293b;
+      --brand: #3b82f6;
+      --brand-ink: #93c5fd;
+      --board: #0b1220;
+      --rest: #1e3a8a;
+      --rest-line: #60a5fa;
+      --alt-line: #fbbf24;
+      --ok: #6ee7b7;
+      --ok-bg: #052e2b;
+      --ok-line: #065f46;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px 14px 48px;
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.65 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .card {
+    max-width: 760px;
+    margin: 0 auto;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    padding: 22px;
+    box-shadow: 0 12px 34px -20px rgba(15, 23, 42, .3);
+  }
+  .tag {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .02em;
+    color: #fff;
+    background: var(--brand);
+    padding: 3px 10px;
+    border-radius: 999px;
+  }
+  h1 { font-size: 24px; line-height: 1.3; margin: 10px 0 6px; }
+  .q { margin: 0 0 16px; color: var(--muted); font-size: 15px; }
+
+  .stage {
+    background: var(--board);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 4px;
+    overflow: hidden;
+  }
+  svg { display: block; width: 100%; height: auto; }
+  /* SVG 元素不识别 HTML 的 hidden 属性，需要显式落地为 display:none */
+  svg [hidden] { display: none; }
+
+  .ruler-line { stroke: var(--ink); stroke-width: 2.5; }
+  .ruler-tick { stroke: var(--ink); stroke-width: 1.5; }
+  .ruler-text { font-size: 13px; font-weight: 600; fill: var(--ink); }
+  .pi-text { font-size: 13px; font-weight: 700; fill: var(--ok); }
+  .wheel-body { fill: var(--rest); stroke: var(--rest-line); stroke-width: 2.5; }
+  .spoke { stroke: var(--rest-line); stroke-width: 2.5; }
+  .marker { fill: var(--alt-line); stroke: none; }
+  .hub { fill: var(--rest-line); }
+  .track { stroke: var(--ok); stroke-width: 4; stroke-linecap: round; }
+  .string-ring { fill: none; stroke: var(--alt-line); stroke-width: 4; stroke-dasharray: 7 5; }
+  .string-line { stroke: var(--alt-line); stroke-width: 4; stroke-linecap: round; fill: none; }
+  .string-drop { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 5 5; }
+  .dim-text { font-size: 13px; font-weight: 600; fill: var(--muted); }
+  .string-note { font-size: 13px; font-weight: 600; fill: var(--alt-line); }
+
+  .stats {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    padding: 9px 8px 5px;
+  }
+  .stat {
+    font-size: 13px;
+    color: var(--muted);
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 3px 11px;
+  }
+  .stat b { color: var(--ink); font-variant-numeric: tabular-nums; }
+  .stat.done { color: var(--ok); border-color: var(--ok-line); background: var(--ok-bg); }
+  .stat.done b { color: var(--ok); }
+
+  .stepper { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 2px; }
+  .step {
+    font-size: 12px;
+    padding: 3px 11px;
+    border-radius: 999px;
+    background: var(--chip);
+    color: var(--muted);
+    transition: background .25s, color .25s;
+  }
+  .step.on { background: var(--brand); color: #fff; }
+
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 12px 0 2px; }
+  button {
+    appearance: none;
+    border: 0;
+    border-radius: 999px;
+    background: var(--brand);
+    color: #fff;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    padding: 10px 20px;
+    cursor: pointer;
+    transition: background .2s, transform .1s;
+  }
+  button:hover { background: var(--brand-ink); }
+  button:active { transform: scale(.97); }
+  button.ghost {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--line);
+    padding: 9px 16px;
+    font-weight: 500;
+  }
+  button.ghost:hover { color: var(--ink); background: var(--soft); }
+  button.ghost.playing { color: var(--danger); border-color: var(--danger); }
+
+  .seg {
+    display: inline-flex;
+    gap: 2px;
+    padding: 3px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--soft);
+  }
+  .seg button {
+    border-radius: 999px;
+    padding: 5px 11px;
+    font-size: 13px;
+    font-weight: 500;
+    background: transparent;
+    color: var(--muted);
+  }
+  .seg button:hover { background: var(--chip); color: var(--ink); }
+  .seg button.on { background: var(--brand); color: #fff; }
+  .seg button.on:hover { background: var(--brand-ink); }
+
+  .line {
+    min-height: 52px;
+    margin: 12px 0 0;
+    padding: 12px 14px;
+    background: var(--soft);
+    border-left: 3px solid var(--brand);
+    border-radius: 10px;
+    font-size: 15px;
+    transition: color .2s;
+  }
+
+  .result {
+    margin-top: 14px;
+    padding: 16px 18px;
+    border-radius: 14px;
+    background: var(--ok-bg);
+    border: 1px solid var(--ok-line);
+    animation: pop .35s ease both;
+  }
+  @keyframes pop {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
+  .result-k { font-size: 12px; font-weight: 700; letter-spacing: .14em; color: var(--ok); }
+  .formula { margin: 6px 0 2px; font-size: 19px; font-weight: 700; }
+  .calc { margin: 0; color: var(--muted); font-size: 15px; font-variant-numeric: tabular-nums; }
+  .note { margin: 8px 0 0; font-size: 14px; color: var(--ok); }
+  .hint { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+
+  .foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 16px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .foot button { padding: 6px 13px; font-size: 13px; }
+
+  @media (max-width: 520px) {
+    .card { padding: 16px; border-radius: 16px; }
+    h1 { font-size: 20px; }
+    .controls { gap: 9px; }
+  }
+</style>
+</head>
+<body>
+<main class="card">
+  <header>
+    <span class="tag">六年级上 · 圆的周长</span>
+    <h1>圆的周长</h1>
+    <p class="q">直径 1 分米的圆，周长是多少？让它在尺子上滚一圈就知道了。</p>
+  </header>
+
+  <section class="stage" aria-label="圆的周长滚动法与绳测法演示">
+    <svg id="board" viewBox="0 0 640 340" role="img" aria-label="直径 1 分米的圆在尺子上滚一圈，滚过的距离等于周长 πd">
+      <line class="ruler-line" x1="70" y1="250" x2="620" y2="250"></line>
+      <g id="ticks"></g>
+      <line id="rollTrack" class="track" x1="130" y1="250" x2="130" y2="250" hidden></line>
+      <g id="wheel">
+        <circle class="wheel-body" r="60"></circle>
+        <line class="spoke" x1="0" y1="0" x2="0" y2="-58"></line>
+        <circle class="marker" cx="0" cy="-60" r="7"></circle>
+        <circle class="hub" r="4"></circle>
+      </g>
+      <g id="stringView" hidden>
+        <circle class="string-ring" cx="130" cy="160" r="60"></circle>
+        <path id="stringLine" class="string-line" d="M130,220 L507,220"></path>
+        <line class="string-drop" x1="507" y1="220" x2="507" y2="248"></line>
+        <text class="string-note" x="512" y="212">πd ≈ 3.14 分米</text>
+      </g>
+      <text id="piMark" class="pi-text" x="507" y="84" text-anchor="middle" hidden>滚到这里：πd ≈ 3.14 分米</text>
+    </svg>
+    <div class="stats" aria-live="polite">
+      <span class="stat">直径 <b>1</b> 分米</span>
+      <span class="stat" id="distStat">已滚 <b id="distNow">0</b> 分米</span>
+      <span class="stat" id="circStat">周长 <b id="circNow">?</b> 分米</span>
+    </div>
+  </section>
+
+  <div class="stepper" aria-hidden="true">
+    <span class="step on" id="step1">1 试一试</span>
+    <span class="step" id="step2">2 量一量</span>
+    <span class="step" id="step3">3 结论</span>
+  </div>
+
+  <section class="controls">
+    <button id="action" type="button">🎡 滚一圈</button>
+    <button id="auto" class="ghost" type="button">▶ 自动演示</button>
+    <div class="seg" role="group" aria-label="测量方法">
+      <button id="mRoll" class="on" type="button">滚动法</button>
+      <button id="mString" type="button">绳测法</button>
+    </div>
+  </section>
+
+  <p class="line" id="line" aria-live="polite">让圆在尺子上滚一圈，滚过的距离就是它的周长。</p>
+
+  <section class="result" id="result" hidden>
+    <div class="result-k">结论</div>
+    <p class="formula">圆的周长 = 圆周率 × 直径</p>
+    <p class="calc" id="calc">C = πd = 3.14 × 1 = 3.14（分米）</p>
+    <p class="note" id="note">滚一圈、绕一圈拉直，量出来都是同一个长度：直径的 3.14 倍。</p>
+    <p class="hint">口诀：周长 = πd = 2πr。易错：用半径算时别忘乘 2；π 通常取 3.14。</p>
+  </section>
+
+  <footer class="foot">
+    <span>图解数学 · 卡片 8 / 9</span>
+    <button class="ghost" id="reset" type="button">↺ 重置</button>
+  </footer>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  var R = 60, D = 120;          /* 圆半径、直径（px），直径 1 分米 */
+  var CX0 = 130, CY_W = 190;    /* 滚动起点圆心、滚动时圆心高度 */
+  var CY_S = 160;               /* 绳测时圆心高度（悬空，绳子从底部拉出） */
+  var UNIT = 120;               /* 1 分米 = 120px */
+  var L_MAX = Math.PI * D;      /* 周长 ≈ 377px */
+
+  var method = 'roll';          /* roll | string */
+  var rollState = 'ready';      /* ready | rolling | done */
+  var stringState = 'ready';    /* ready | pulling | done */
+  var rafId = null;
+  var autoTimers = [];
+  var autoPlaying = false;
+
+  var wheel = document.getElementById('wheel');
+  var stringView = document.getElementById('stringView');
+  var stringLine = document.getElementById('stringLine');
+  var stringRing = document.querySelector('.string-ring');
+  var rollTrack = document.getElementById('rollTrack');
+  var piMark = document.getElementById('piMark');
+  var distStat = document.getElementById('distStat');
+  var distNow = document.getElementById('distNow');
+  var circStat = document.getElementById('circStat');
+  var circNow = document.getElementById('circNow');
+  var actionBtn = document.getElementById('action');
+  var autoBtn = document.getElementById('auto');
+  var mRoll = document.getElementById('mRoll');
+  var mString = document.getElementById('mString');
+  var resetBtn = document.getElementById('reset');
+  var lineEl = document.getElementById('line');
+  var resultEl = document.getElementById('result');
+  var step1 = document.getElementById('step1');
+  var step2 = document.getElementById('step2');
+  var step3 = document.getElementById('step3');
+
+  function f(v) {
+    return Math.round(v * 100) / 100;
+  }
+
+  /* SVG 元素没有 hidden IDL 属性，必须显式增删 attribute */
+  function toggle(node, visible) {
+    if (visible) {
+      node.removeAttribute('hidden');
+    } else {
+      node.setAttribute('hidden', '');
+    }
+  }
+
+  function distText(px) {
+    return String(Math.round(px / UNIT * 100) / 100);
+  }
+
+  /* 尺子刻度：0、1、2、3、π */
+  (function buildTicks() {
+    var ticks = document.getElementById('ticks');
+    var NS = 'http://www.w3.org/2000/svg';
+    var marks = [0, 1, 2, 3];
+    for (var i = 0; i < marks.length; i++) {
+      var x = CX0 + marks[i] * UNIT;
+      var line = document.createElementNS(NS, 'line');
+      line.setAttribute('class', 'ruler-tick');
+      line.setAttribute('x1', x);
+      line.setAttribute('x2', x);
+      line.setAttribute('y1', 250);
+      line.setAttribute('y2', 262);
+      ticks.appendChild(line);
+      var text = document.createElementNS(NS, 'text');
+      text.setAttribute('class', 'ruler-text');
+      text.setAttribute('x', x);
+      text.setAttribute('y', 280);
+      text.setAttribute('text-anchor', 'middle');
+      text.textContent = String(marks[i]);
+      ticks.appendChild(text);
+    }
+    var piX = CX0 + L_MAX;
+    var piLine = document.createElementNS(NS, 'line');
+    piLine.setAttribute('class', 'ruler-tick');
+    piLine.setAttribute('x1', piX);
+    piLine.setAttribute('x2', piX);
+    piLine.setAttribute('y1', 250);
+    piLine.setAttribute('y2', 266);
+    ticks.appendChild(piLine);
+    var piText = document.createElementNS(NS, 'text');
+    piText.setAttribute('class', 'pi-text');
+    piText.setAttribute('x', piX);
+    piText.setAttribute('y', 282);
+    piText.setAttribute('text-anchor', 'middle');
+    piText.textContent = 'π';
+    ticks.appendChild(piText);
+  })();
+
+  function setStep(n) {
+    step1.className = 'step' + (n === 1 ? ' on' : '');
+    step2.className = 'step' + (n === 2 ? ' on' : '');
+    step3.className = 'step' + (n === 3 ? ' on' : '');
+  }
+
+  function isDone() {
+    return rollState === 'done' || stringState === 'done';
+  }
+
+  function lineForState() {
+    if (method === 'roll') {
+      if (rollState === 'rolling') {
+        return '正在滚动……滚过的距离就是周长的一部分。';
+      }
+      if (rollState === 'done') {
+        return '滚了整整一圈！滚过的距离正好是 πd ≈ 3.14 分米。';
+      }
+      return '让圆在尺子上滚一圈，滚过的距离就是它的周长。点「滚一圈」试试。';
+    }
+    if (stringState === 'pulling') {
+      return '正在把绕在圆上的绳子拉直……';
+    }
+    if (stringState === 'done') {
+      return '绳子拉直后正好 3.14 分米 = πd。滚一圈和绕一圈，量出来一样长！';
+    }
+    return '把绳子绕圆一圈，再拉直量一量。点「拉直绳子」试试。';
+  }
+
+  function render() {
+    var done = isDone();
+    var busy = (method === 'roll' && rollState === 'rolling')
+      || (method === 'string' && stringState === 'pulling');
+
+    actionBtn.textContent = method === 'roll'
+      ? (rollState === 'done' ? '🎡 再滚一次' : '🎡 滚一圈')
+      : (stringState === 'done' ? '🧵 再拉一次' : '🧵 拉直绳子');
+
+    mRoll.className = method === 'roll' ? 'on' : '';
+    mString.className = method === 'string' ? 'on' : '';
+    toggle(wheel, method === 'roll');
+    toggle(stringView, method === 'string');
+    toggle(piMark, rollState === 'done' && method === 'roll');
+    toggle(rollTrack, method === 'roll' && (rollState === 'rolling' || rollState === 'done'));
+
+    circStat.className = 'stat' + (done ? ' done' : '');
+    circNow.textContent = done ? '3.14' : '?';
+    distStat.className = 'stat' + (rollState === 'done' ? ' done' : '');
+
+    resultEl.hidden = !done;
+    setStep(busy ? 2 : (done ? 3 : 1));
+    lineEl.textContent = lineForState();
+  }
+
+  function cancelRoll() {
+    if (rafId !== null) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+  }
+
+  function wheelAt(L) {
+    var deg = L / R * 180 / Math.PI;
+    wheel.setAttribute('transform', 'translate(' + f(CX0 + L) + ',' + CY_W + ') rotate(' + f(deg) + ')');
+    rollTrack.setAttribute('x2', f(CX0 + L));
+    distNow.textContent = distText(L);
+  }
+
+  function resetRoll() {
+    cancelRoll();
+    rollState = 'ready';
+    wheelAt(0);
+    toggle(rollTrack, false);
+  }
+
+  function startRoll() {
+    if (rollState === 'rolling') { return; }
+    if (rollState === 'done') {
+      resetRoll();
+    }
+    rollState = 'rolling';
+    toggle(rollTrack, true);
+    render();
+    var t0 = null;
+    var DUR = 4200;
+    function step(t) {
+      if (t0 === null) { t0 = t; }
+      var p = Math.min((t - t0) / DUR, 1);
+      wheelAt(L_MAX * p);
+      if (p < 1) {
+        rafId = requestAnimationFrame(step);
+      } else {
+        rafId = null;
+        rollState = 'done';
+        render();
+        if (autoPlaying) {
+          autoTimers.push(setTimeout(function () {
+            clearAutoTimers();
+            setAutoUi(false);
+          }, 1700));
+        }
+      }
+    }
+    rafId = requestAnimationFrame(step);
+  }
+
+  function setStringOffset(p) {
+    var len = L_MAX * p;
+    stringLine.setAttribute('stroke-dasharray', String(L_MAX));
+    stringLine.setAttribute('stroke-dashoffset', String(f(L_MAX - len)));
+    stringRing.setAttribute('opacity', String(f(1 - p * 0.8)));
+    distNow.textContent = distText(len);
+  }
+
+  function resetString() {
+    cancelRoll();
+    stringState = 'ready';
+    setStringOffset(0);
+    distNow.textContent = '0';
+  }
+
+  function startString() {
+    if (stringState === 'pulling') { return; }
+    if (stringState === 'done') {
+      resetString();
+    }
+    stringState = 'pulling';
+    render();
+    var t0 = null;
+    var DUR = 1400;
+    function step(t) {
+      if (t0 === null) { t0 = t; }
+      var p = Math.min((t - t0) / DUR, 1);
+      setStringOffset(p);
+      if (p < 1) {
+        rafId = requestAnimationFrame(step);
+      } else {
+        rafId = null;
+        stringState = 'done';
+        render();
+      }
+    }
+    rafId = requestAnimationFrame(step);
+  }
+
+  function clearAutoTimers() {
+    for (var i = 0; i < autoTimers.length; i++) {
+      clearTimeout(autoTimers[i]);
+    }
+    autoTimers = [];
+  }
+
+  function setAutoUi(playing) {
+    autoPlaying = playing;
+    autoBtn.textContent = playing ? '■ 停止播放' : '▶ 自动演示';
+    autoBtn.className = 'ghost' + (playing ? ' playing' : '');
+  }
+
+  function stopAuto() {
+    clearAutoTimers();
+    setAutoUi(false);
+  }
+
+  function resetAll() {
+    stopAuto();
+    resetRoll();
+    resetString();
+    method = 'roll';
+    render();
+  }
+
+  function playAuto() {
+    if (autoPlaying) {
+      stopAuto();
+      return;
+    }
+    resetAll();
+    setAutoUi(true);
+    autoTimers.push(setTimeout(function () {
+      startRoll();
+    }, 500));
+  }
+
+  function setMethod(m) {
+    if (m === method) { return; }
+    stopAuto();
+    cancelRoll();
+    method = m;
+    if (m === 'roll' && rollState === 'rolling') { rollState = 'ready'; wheelAt(0); }
+    if (m === 'string' && stringState === 'pulling') { stringState = 'ready'; setStringOffset(0); }
+    render();
+  }
+
+  actionBtn.addEventListener('click', function () {
+    stopAuto();
+    if (method === 'roll') {
+      startRoll();
+    } else {
+      startString();
+    }
+  });
+
+  mRoll.addEventListener('click', function () { setMethod('roll'); });
+  mString.addEventListener('click', function () { setMethod('string'); });
+
+  resetBtn.addEventListener('click', resetAll);
+  autoBtn.addEventListener('click', playAuto);
+
+  wheelAt(0);
+  setStringOffset(0);
+  render();
+})();
+</script>
+</body>
+</html>

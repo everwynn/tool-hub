@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>追及问题 · 图解数学</title>
+<style>
+  :root {
+    --bg: #f1f5f9;
+    --card: #ffffff;
+    --ink: #0f172a;
+    --muted: #64748b;
+    --line: #e2e8f0;
+    --soft: #f8fafc;
+    --chip: #e2e8f0;
+    --brand: #2563eb;
+    --brand-ink: #1d4ed8;
+    --board: #eff6ff;
+    --road: #cbd5e1;
+    --rest-line: #2563eb;
+    --alt: #d97706;
+    --ok: #047857;
+    --ok-bg: #ecfdf5;
+    --ok-line: #a7f3d0;
+    --danger: #ef4444;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #020617;
+      --card: #0f172a;
+      --ink: #e2e8f0;
+      --muted: #94a3b8;
+      --line: #1e293b;
+      --soft: #111c31;
+      --chip: #1e293b;
+      --brand: #3b82f6;
+      --brand-ink: #93c5fd;
+      --board: #0b1220;
+      --road: #334155;
+      --rest-line: #60a5fa;
+      --alt: #fbbf24;
+      --ok: #6ee7b7;
+      --ok-bg: #052e2b;
+      --ok-line: #065f46;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px 14px 48px;
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.65 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .card {
+    max-width: 760px;
+    margin: 0 auto;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    padding: 22px;
+    box-shadow: 0 12px 34px -20px rgba(15, 23, 42, .3);
+  }
+  .tag {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .02em;
+    color: #fff;
+    background: var(--brand);
+    padding: 3px 10px;
+    border-radius: 999px;
+  }
+  h1 { font-size: 24px; line-height: 1.3; margin: 10px 0 6px; }
+  .q { margin: 0 0 16px; color: var(--muted); font-size: 15px; }
+
+  .stage {
+    background: var(--board);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 4px;
+    overflow: hidden;
+  }
+  svg { display: block; width: 100%; height: auto; }
+  /* SVG 元素不识别 HTML 的 hidden 属性，需要显式落地为 display:none */
+  svg [hidden] { display: none; }
+
+  .road { stroke: var(--road); stroke-width: 6; stroke-linecap: round; }
+  .end-tick { stroke: var(--muted); stroke-width: 1.5; }
+  .end-label { font-size: 12px; fill: var(--muted); }
+  .start-mark { stroke: var(--rest-line); stroke-width: 1.5; stroke-dasharray: 5 5; }
+  .meet-mark { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 6 5; }
+  .meet-label { font-size: 12px; font-weight: 600; fill: var(--muted); }
+  .dist-line { stroke: var(--brand); stroke-width: 2; }
+  .dist-tick { stroke: var(--brand); stroke-width: 2; }
+  .dist-text { font-size: 14px; font-weight: 700; fill: var(--brand); font-variant-numeric: tabular-nums; }
+
+  .chip-ming { fill: var(--brand); }
+  .chip-hong { fill: var(--alt); }
+  .chip-text { font-size: 14px; font-weight: 700; fill: #fff; }
+  .chip-speed { font-size: 11px; font-weight: 600; fill: var(--muted); }
+
+  .flag-pole { stroke: var(--ok); stroke-width: 3; }
+  .flag-body { fill: var(--ok); }
+  .flag-text { font-size: 13px; font-weight: 700; fill: var(--ok); }
+
+  .stats {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    padding: 9px 8px 5px;
+  }
+  .stat {
+    font-size: 13px;
+    color: var(--muted);
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 3px 11px;
+  }
+  .stat b { color: var(--ink); font-variant-numeric: tabular-nums; }
+  .stat.done { color: var(--ok); border-color: var(--ok-line); background: var(--ok-bg); }
+  .stat.done b { color: var(--ok); }
+
+  .stepper { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 2px; }
+  .step {
+    font-size: 12px;
+    padding: 3px 11px;
+    border-radius: 999px;
+    background: var(--chip);
+    color: var(--muted);
+    transition: background .25s, color .25s;
+  }
+  .step.on { background: var(--brand); color: #fff; }
+
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 12px 0 2px; }
+  button {
+    appearance: none;
+    border: 0;
+    border-radius: 999px;
+    background: var(--brand);
+    color: #fff;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    padding: 10px 20px;
+    cursor: pointer;
+    transition: background .2s, transform .1s;
+  }
+  button:hover { background: var(--brand-ink); }
+  button:active { transform: scale(.97); }
+  button.ghost {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--line);
+    padding: 9px 16px;
+    font-weight: 500;
+  }
+  button.ghost:hover { color: var(--ink); background: var(--soft); }
+  button.ghost.playing { color: var(--danger); border-color: var(--danger); }
+
+  .adjust {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--muted);
+    padding: 7px 12px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--soft);
+  }
+  .adjust input { width: 84px; accent-color: var(--brand); margin: 0; }
+  .adjust output { font-variant-numeric: tabular-nums; color: var(--ink); font-weight: 600; min-width: 26px; }
+
+  .line {
+    min-height: 52px;
+    margin: 12px 0 0;
+    padding: 12px 14px;
+    background: var(--soft);
+    border-left: 3px solid var(--brand);
+    border-radius: 10px;
+    font-size: 15px;
+    transition: color .2s;
+  }
+
+  .result {
+    margin-top: 14px;
+    padding: 16px 18px;
+    border-radius: 14px;
+    background: var(--ok-bg);
+    border: 1px solid var(--ok-line);
+    animation: pop .35s ease both;
+  }
+  @keyframes pop {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
+  .result-k { font-size: 12px; font-weight: 700; letter-spacing: .14em; color: var(--ok); }
+  .formula { margin: 6px 0 2px; font-size: 19px; font-weight: 700; }
+  .calc { margin: 0; color: var(--muted); font-size: 15px; font-variant-numeric: tabular-nums; }
+  .note { margin: 8px 0 0; font-size: 14px; color: var(--ok); }
+  .hint { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+
+  .foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 16px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .foot button { padding: 6px 13px; font-size: 13px; }
+
+  @media (max-width: 520px) {
+    .card { padding: 16px; border-radius: 16px; }
+    h1 { font-size: 20px; }
+    .controls { gap: 9px; }
+  }
+</style>
+</head>
+<body>
+<main class="card">
+  <header>
+    <span class="tag">五年级上 · 追及问题</span>
+    <h1>追及问题</h1>
+    <p class="q">小明在小红后面 120 米，两人同向走，小明几秒能追上小红？</p>
+  </header>
+
+  <section class="stage" aria-label="同向追及问题的动画演示">
+    <svg id="board" viewBox="0 0 640 340" role="img" aria-label="小明从小红身后 120 米处同向追赶，距离逐渐缩短直到追上">
+      <line class="road" x1="40" y1="200" x2="520" y2="200"></line>
+      <line class="end-tick" x1="40" y1="194" x2="40" y2="206"></line>
+      <line class="end-tick" x1="520" y1="194" x2="520" y2="206"></line>
+      <text class="end-label" x="40" y="228" text-anchor="middle">0 米</text>
+      <text class="end-label" x="520" y="228" text-anchor="middle">400 米</text>
+
+      <line class="start-mark" id="startMing" x1="40" y1="120" x2="40" y2="186"></line>
+      <line class="start-mark" id="startHong" x1="184" y1="120" x2="184" y2="232"></line>
+
+      <line class="dist-line" id="distLine" x1="40" y1="100" x2="184" y2="100"></line>
+      <line class="dist-tick" id="distT1" x1="40" y1="94" x2="40" y2="106"></line>
+      <line class="dist-tick" id="distT2" x1="184" y1="94" x2="184" y2="106"></line>
+      <text class="dist-text" id="distText" x="112" y="84" text-anchor="middle">相距 120 米</text>
+
+      <line class="meet-mark" id="meetLine" y1="112" y2="190"></line>
+      <text class="meet-label" id="meetText" y="104" text-anchor="middle">追上点</text>
+
+      <!-- 旗子画在人物标签之前：追上时旗杆从标签背后穿过，不遮挡「小明」 -->
+      <g id="flag" hidden>
+        <line class="flag-pole" y1="200" y2="88"></line>
+        <polygon class="flag-body" points="0,88 30,98 0,108"></polygon>
+        <text class="flag-text" x="8" y="80">追上了！</text>
+      </g>
+
+      <g id="mingGroup">
+        <rect class="chip-ming" x="-28" y="132" width="56" height="26" rx="13"></rect>
+        <text class="chip-text" y="150" text-anchor="middle">小明</text>
+      </g>
+      <g id="hongGroup">
+        <rect class="chip-hong" x="-28" y="216" width="56" height="26" rx="13"></rect>
+        <text class="chip-text" y="234" text-anchor="middle">小红</text>
+      </g>
+    </svg>
+    <div class="stats" aria-live="polite">
+      <span class="stat">小明 <b id="mingSpeedNow">4</b> 米/秒</span>
+      <span class="stat">小红 <b>2</b> 米/秒</span>
+      <span class="stat" id="timeStat">追及时间 <b id="timeNow">?</b> 秒</span>
+    </div>
+  </section>
+
+  <div class="stepper" aria-hidden="true">
+    <span class="step on" id="step1">1 看条件</span>
+    <span class="step" id="step2">2 追一追</span>
+    <span class="step" id="step3">3 结论</span>
+  </div>
+
+  <section class="controls">
+    <button id="action" type="button">🚶 开始追</button>
+    <button id="auto" class="ghost" type="button">▶ 自动演示</button>
+    <label class="adjust">小明速度
+      <input id="speed" type="range" min="4" max="7" step="0.5" value="4" aria-label="调整小明速度">
+      <output id="speedVal">4</output>
+    </label>
+  </section>
+
+  <p class="line" id="line" aria-live="polite">小明在小红后面 120 米，小红 2 米/秒，小明 4 米/秒。两人同向走，小明能追上吗？</p>
+
+  <section class="result" id="result" hidden>
+    <div class="result-k">结论</div>
+    <p class="formula">追及时间 = 路程差 ÷ 速度差</p>
+    <p class="calc" id="calc">120 ÷ (4 − 2) = 60（秒）</p>
+    <p class="note" id="note">每过 1 秒，小明比小红多走 2 米；追回 120 米要 60 秒。</p>
+    <p class="hint">口诀：路程差 ÷ 速度差 = 追及时间。易错：追及用速度「差」，相遇才用速度和。</p>
+  </section>
+
+  <footer class="foot">
+    <span>图解数学 · 卡片 9 / 9</span>
+    <button class="ghost" id="reset" type="button">↺ 重置</button>
+  </footer>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  var ROAD_X0 = 40, ROAD_X1 = 520;      /* 道路 0~400 米 */
+  var PX_PER_M = (ROAD_X1 - ROAD_X0) / 400;
+  var GAP_M = 120;                       /* 初始落后 120 米 */
+  var HONG_SPEED = 2;                    /* 小红 2 米/秒 */
+  var RUNTIME = 5200;                    /* 动画时长（p 从 0 到 1 对应追上全过程） */
+
+  var mingSpeed = 4;                     /* 4~7 米/秒 */
+  var state = 'idle';                    /* idle | chasing | paused | caught */
+  var progress = 0;
+  var rafId = null;
+  var autoTimers = [];
+  var autoPlaying = false;
+
+  var mingGroup = document.getElementById('mingGroup');
+  var hongGroup = document.getElementById('hongGroup');
+  var distLine = document.getElementById('distLine');
+  var distT1 = document.getElementById('distT1');
+  var distT2 = document.getElementById('distT2');
+  var distText = document.getElementById('distText');
+  var meetLine = document.getElementById('meetLine');
+  var meetText = document.getElementById('meetText');
+  var flag = document.getElementById('flag');
+  var mingSpeedNow = document.getElementById('mingSpeedNow');
+  var timeStat = document.getElementById('timeStat');
+  var timeNow = document.getElementById('timeNow');
+  var speedIn = document.getElementById('speed');
+  var speedVal = document.getElementById('speedVal');
+  var actionBtn = document.getElementById('action');
+  var autoBtn = document.getElementById('auto');
+  var resetBtn = document.getElementById('reset');
+  var lineEl = document.getElementById('line');
+  var resultEl = document.getElementById('result');
+  var calcEl = document.getElementById('calc');
+  var noteEl = document.getElementById('note');
+  var step1 = document.getElementById('step1');
+  var step2 = document.getElementById('step2');
+  var step3 = document.getElementById('step3');
+
+  function f(v) {
+    return Math.round(v * 100) / 100;
+  }
+
+  /* SVG 元素没有 hidden IDL 属性，必须显式增删 attribute */
+  function toggle(node, visible) {
+    if (visible) {
+      node.removeAttribute('hidden');
+    } else {
+      node.setAttribute('hidden', '');
+    }
+  }
+
+  function now() {
+    return window.performance && performance.now ? performance.now() : Date.now();
+  }
+
+  function chaseTime() {
+    return GAP_M / (mingSpeed - HONG_SPEED);
+  }
+
+  function meetMeters() {
+    return mingSpeed * chaseTime();
+  }
+
+  function meetX() {
+    return ROAD_X0 + meetMeters() * PX_PER_M;
+  }
+
+  function mingX(p) {
+    return ROAD_X0 + meetMeters() * PX_PER_M * p;
+  }
+
+  function hongX(p) {
+    return ROAD_X0 + (GAP_M + HONG_SPEED * chaseTime() * p) * PX_PER_M;
+  }
+
+  function setStep(n) {
+    step1.className = 'step' + (n === 1 ? ' on' : '');
+    step2.className = 'step' + (n === 2 ? ' on' : '');
+    step3.className = 'step' + (n === 3 ? ' on' : '');
+  }
+
+  function place(p) {
+    var mx = mingX(p);
+    var hx = hongX(p);
+    mingGroup.setAttribute('transform', 'translate(' + f(mx) + ',0)');
+    hongGroup.setAttribute('transform', 'translate(' + f(hx) + ',0)');
+
+    distLine.setAttribute('x1', f(mx));
+    distLine.setAttribute('x2', f(hx));
+    distT1.setAttribute('x1', f(mx));
+    distT1.setAttribute('x2', f(mx));
+    distT2.setAttribute('x1', f(hx));
+    distT2.setAttribute('x2', f(hx));
+    distText.setAttribute('x', f((mx + hx) / 2));
+    var left = GAP_M * (1 - p);
+    distText.textContent = p <= 0 ? '相距 120 米' : (left < 0.5 ? '并排了' : '还差 ' + f(left) + ' 米');
+    /* 追上瞬间：旗子和人物标签占据该区域，收起距离与「追上点」文字避免重叠 */
+    toggle(distText, p < 1);
+    toggle(meetText, p < 1);
+
+    var mxMeet = meetX();
+    meetLine.setAttribute('x1', f(mxMeet));
+    meetLine.setAttribute('x2', f(mxMeet));
+    meetText.setAttribute('x', f(mxMeet));
+    flag.setAttribute('transform', 'translate(' + f(mxMeet) + ',0)');
+  }
+
+  function lineForState() {
+    if (state === 'chasing') {
+      return '两人都在往前走，小明每秒比小红多走 ' + f(mingSpeed - HONG_SPEED) + ' 米，距离在慢慢缩短……';
+    }
+    if (state === 'paused') {
+      return '已暂停。点「▶ 继续走」接着追。';
+    }
+    if (state === 'caught') {
+      return '追上了！用了 ' + f(chaseTime()) + ' 秒。小明走了 ' + f(meetMeters())
+        + ' 米，小红走了 ' + f(HONG_SPEED * chaseTime()) + ' 米，正好补上 120 米差距。';
+    }
+    return '小明在小红后面 120 米，小红 ' + HONG_SPEED + ' 米/秒，小明 ' + f(mingSpeed)
+      + ' 米/秒。两人同向走，小明能追上吗？';
+  }
+
+  function render() {
+    mingSpeedNow.textContent = f(mingSpeed);
+    timeStat.className = 'stat' + (state === 'caught' ? ' done' : '');
+    timeNow.textContent = state === 'caught' ? f(chaseTime()) : '?';
+
+    if (state === 'idle') {
+      actionBtn.textContent = '🚶 开始追';
+    } else if (state === 'chasing') {
+      actionBtn.textContent = '⏸ 暂停';
+    } else if (state === 'paused') {
+      actionBtn.textContent = '▶ 继续走';
+    } else {
+      actionBtn.textContent = '↺ 再来一次';
+    }
+
+    toggle(flag, state === 'caught');
+    resultEl.hidden = state !== 'caught';
+    if (state === 'caught') {
+      calcEl.textContent = '120 ÷ (' + f(mingSpeed) + ' − ' + HONG_SPEED + ') = ' + f(chaseTime()) + '（秒）';
+      noteEl.textContent = '每过 1 秒，小明比小红多走 ' + f(mingSpeed - HONG_SPEED)
+        + ' 米；追回 120 米要 ' + f(chaseTime()) + ' 秒，追上点距起点 ' + f(meetMeters()) + ' 米。';
+    }
+
+    setStep(state === 'idle' ? 1 : (state === 'caught' ? 3 : 2));
+    lineEl.textContent = lineForState();
+  }
+
+  function cancelMove() {
+    if (rafId !== null) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+  }
+
+  var baseP = 0, t0 = 0, span = 0;
+
+  function tick(t) {
+    var p = baseP + ((t - t0) / span) * (1 - baseP);
+    if (p >= 1) {
+      progress = 1;
+      rafId = null;
+      place(1);
+      state = 'caught';
+      render();
+      if (autoPlaying) {
+        autoTimers.push(setTimeout(function () {
+          clearAutoTimers();
+          setAutoUi(false);
+        }, 1600));
+      }
+      return;
+    }
+    progress = p;
+    place(p);
+    rafId = requestAnimationFrame(tick);
+  }
+
+  function startChase() {
+    if (state === 'chasing') { return; }
+    state = 'chasing';
+    baseP = 0;
+    t0 = now();
+    span = RUNTIME;
+    render();
+    rafId = requestAnimationFrame(tick);
+  }
+
+  function pauseChase() {
+    if (state !== 'chasing') { return; }
+    cancelMove();
+    state = 'paused';
+    render();
+  }
+
+  function resumeChase() {
+    if (state !== 'paused') { return; }
+    t0 = now();
+    baseP = progress;
+    span = Math.max(RUNTIME * (1 - progress), 300);
+    state = 'chasing';
+    render();
+    rafId = requestAnimationFrame(tick);
+  }
+
+  function clearAutoTimers() {
+    for (var i = 0; i < autoTimers.length; i++) {
+      clearTimeout(autoTimers[i]);
+    }
+    autoTimers = [];
+  }
+
+  function setAutoUi(playing) {
+    autoPlaying = playing;
+    autoBtn.textContent = playing ? '■ 停止播放' : '▶ 自动演示';
+    autoBtn.className = 'ghost' + (playing ? ' playing' : '');
+  }
+
+  /* 停止自动：freeze=true 时连续动画冻结在当前位置，切为「▶ 继续走」 */
+  function stopAuto(freeze) {
+    clearAutoTimers();
+    if (freeze && state === 'chasing') {
+      pauseChase();
+    }
+    setAutoUi(false);
+  }
+
+  function resetAll() {
+    stopAuto(false);
+    cancelMove();
+    state = 'idle';
+    progress = 0;
+    mingSpeed = 4;
+    speedIn.value = '4';
+    speedVal.textContent = '4';
+    place(0);
+    render();
+  }
+
+  function playAuto() {
+    if (autoPlaying) {
+      stopAuto(true);
+      return;
+    }
+    resetAll();
+    setAutoUi(true);
+    autoTimers.push(setTimeout(function () {
+      if (state !== 'idle') { return; }
+      startChase();
+    }, 500));
+  }
+
+  actionBtn.addEventListener('click', function () {
+    stopAuto(false);
+    if (state === 'idle') {
+      startChase();
+    } else if (state === 'chasing') {
+      pauseChase();
+    } else if (state === 'paused') {
+      resumeChase();
+    } else {
+      resetAll();
+    }
+  });
+
+  speedIn.addEventListener('input', function () {
+    stopAuto(false);
+    cancelMove();
+    mingSpeed = Number(speedIn.value);
+    speedVal.textContent = f(mingSpeed);
+    state = 'idle';
+    progress = 0;
+    place(0);
+    render();
+  });
+
+  resetBtn.addEventListener('click', resetAll);
+  autoBtn.addEventListener('click', playAuto);
+
+  place(0);
+  render();
+})();
+</script>
+</body>
+</html>

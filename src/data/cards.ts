@@ -147,6 +147,38 @@ export const cards: HtmlCard[] = [
     tags: ['六年级', '圆的面积', '自动演示'],
     category: 'learn',
   },
+  {
+    slug: 'math-triangle-area',
+    name: '三角形面积',
+    icon: '🔺',
+    desc: '底 6 厘米、高 4 厘米的三角形，面积怎么算？复制一个翻转 180° 拼成平行四边形——底和高都没变，三角形正好是它的一半：底 × 高 ÷ 2。可调底和高，自动演示，单文件离线可用。',
+    tags: ['五年级', '三角形面积', '自动演示'],
+    category: 'learn',
+  },
+  {
+    slug: 'math-trapezoid-area',
+    name: '梯形面积',
+    icon: '🔷',
+    desc: '上底 3、下底 6、高 4 的梯形，两个一样的拼成平行四边形：底 = 上底 + 下底，高不变，梯形是它的一半。可调上底和下底，自动演示，单文件离线可用。',
+    tags: ['五年级', '梯形面积', '自动演示'],
+    category: 'learn',
+  },
+  {
+    slug: 'math-circle-circumference',
+    name: '圆的周长',
+    icon: '🎡',
+    desc: '直径 1 分米的圆，周长是多少？让它在尺子上滚一圈，滚过的距离就是周长 πd；还能切换「绳测法」用绳子绕一圈拉直验证，两种方法量出来一样长。自动演示，单文件离线可用。',
+    tags: ['六年级', '圆的周长', '自动演示'],
+    category: 'learn',
+  },
+  {
+    slug: 'math-chase',
+    name: '追及问题',
+    icon: '🏃',
+    desc: '小明在小红后面 120 米同向追赶，小红 2 米/秒、小明 4 米/秒，几秒追上？看距离一点点缩短，得出「路程差 ÷ 速度差」；拖动速度滑块实时变化。可暂停继续，自动演示，单文件离线可用。',
+    tags: ['五年级', '行程问题', '自动演示'],
+    category: 'learn',
+  },
 ];
 
 export const cardCount = cards.length;
