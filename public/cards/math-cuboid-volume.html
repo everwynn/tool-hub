@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>长方体体积 · 图解数学</title>
+<style>
+  :root {
+    --bg: #f1f5f9;
+    --card: #ffffff;
+    --ink: #0f172a;
+    --muted: #64748b;
+    --line: #e2e8f0;
+    --soft: #f8fafc;
+    --chip: #e2e8f0;
+    --brand: #2563eb;
+    --brand-ink: #1d4ed8;
+    --board: #eff6ff;
+    --rest: #dbeafe;
+    --rest-line: #2563eb;
+    --alt: #fde68a;
+    --alt-line: #d97706;
+    --ok: #047857;
+    --ok-bg: #ecfdf5;
+    --ok-line: #a7f3d0;
+    --danger: #ef4444;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #020617;
+      --card: #0f172a;
+      --ink: #e2e8f0;
+      --muted: #94a3b8;
+      --line: #1e293b;
+      --soft: #111c31;
+      --chip: #1e293b;
+      --brand: #3b82f6;
+      --brand-ink: #93c5fd;
+      --board: #0b1220;
+      --rest: #1e3a8a;
+      --rest-line: #60a5fa;
+      --alt: #78350f;
+      --alt-line: #fbbf24;
+      --ok: #6ee7b7;
+      --ok-bg: #052e2b;
+      --ok-line: #065f46;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px 14px 48px;
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.65 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .card {
+    max-width: 760px;
+    margin: 0 auto;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    padding: 22px;
+    box-shadow: 0 12px 34px -20px rgba(15, 23, 42, .3);
+  }
+  .tag {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .02em;
+    color: #fff;
+    background: var(--brand);
+    padding: 3px 10px;
+    border-radius: 999px;
+  }
+  h1 { font-size: 24px; line-height: 1.3; margin: 10px 0 6px; }
+  .q { margin: 0 0 16px; color: var(--muted); font-size: 15px; }
+
+  .stage {
+    background: var(--board);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 4px;
+    overflow: hidden;
+  }
+  svg { display: block; width: 100%; height: auto; }
+  /* SVG 元素不识别 HTML 的 hidden 属性，需要显式落地为 display:none */
+  svg [hidden] { display: none; }
+
+  .slab-face { fill: var(--rest); stroke: var(--rest-line); stroke-width: 2; }
+  .slab-grid { stroke: var(--rest-line); stroke-width: 1; opacity: .3; }
+  .layer-tag { font-size: 12px; font-weight: 600; fill: var(--muted); }
+  .count-text { font-size: 13px; font-weight: 600; fill: var(--muted); }
+  .dim-line { stroke: var(--muted); stroke-width: 1.5; }
+  .dim-line.dashed { stroke-dasharray: 5 5; }
+  .dim-tick { stroke: var(--muted); stroke-width: 1.5; }
+  .dim-text { font-size: 13px; font-weight: 600; fill: var(--muted); }
+
+  .stats {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    padding: 9px 8px 5px;
+  }
+  .stat {
+    font-size: 13px;
+    color: var(--muted);
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 3px 11px;
+  }
+  .stat b { color: var(--ink); font-variant-numeric: tabular-nums; }
+  .stat.done { color: var(--ok); border-color: var(--ok-line); background: var(--ok-bg); }
+  .stat.done b { color: var(--ok); }
+
+  .stepper { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 2px; }
+  .step {
+    font-size: 12px;
+    padding: 3px 11px;
+    border-radius: 999px;
+    background: var(--chip);
+    color: var(--muted);
+    transition: background .25s, color .25s;
+  }
+  .step.on { background: var(--brand); color: #fff; }
+
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 12px 0 2px; }
+  button {
+    appearance: none;
+    border: 0;
+    border-radius: 999px;
+    background: var(--brand);
+    color: #fff;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    padding: 10px 20px;
+    cursor: pointer;
+    transition: background .2s, transform .1s;
+  }
+  button:hover { background: var(--brand-ink); }
+  button:active { transform: scale(.97); }
+  button.ghost {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--line);
+    padding: 9px 16px;
+    font-weight: 500;
+  }
+  button.ghost:hover { color: var(--ink); background: var(--soft); }
+  button.ghost.playing { color: var(--danger); border-color: var(--danger); }
+
+  .adjust {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--muted);
+    padding: 7px 12px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--soft);
+  }
+  .adjust input { width: 60px; accent-color: var(--brand); margin: 0; }
+  .adjust output { font-variant-numeric: tabular-nums; color: var(--ink); font-weight: 600; min-width: 12px; }
+
+  .line {
+    min-height: 52px;
+    margin: 12px 0 0;
+    padding: 12px 14px;
+    background: var(--soft);
+    border-left: 3px solid var(--brand);
+    border-radius: 10px;
+    font-size: 15px;
+  }
+
+  .result {
+    margin-top: 14px;
+    padding: 16px 18px;
+    border-radius: 14px;
+    background: var(--ok-bg);
+    border: 1px solid var(--ok-line);
+    animation: pop .35s ease both;
+  }
+  @keyframes pop {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
+  .result-k { font-size: 12px; font-weight: 700; letter-spacing: .14em; color: var(--ok); }
+  .formula { margin: 6px 0 2px; font-size: 19px; font-weight: 700; }
+  .calc { margin: 0; color: var(--muted); font-size: 15px; font-variant-numeric: tabular-nums; }
+  .note { margin: 8px 0 0; font-size: 14px; color: var(--ok); }
+  .hint { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+
+  .foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 16px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .foot button { padding: 6px 13px; font-size: 13px; }
+
+  @media (max-width: 520px) {
+    .card { padding: 16px; border-radius: 16px; }
+    h1 { font-size: 20px; }
+    .controls { gap: 9px; }
+    .adjust input { width: 50px; }
+  }
+</style>
+</head>
+<body>
+<main class="card">
+  <header>
+    <span class="tag">五年级下 · 长方体体积</span>
+    <h1>长方体体积</h1>
+    <p class="q">长 4 厘米、宽 3 厘米、高 2 厘米的长方体，里面能装多少个 1 立方厘米的小正方体？</p>
+  </header>
+
+  <section class="stage" aria-label="把长方体分成层，一层一层数小正方体的演示">
+    <svg id="board" viewBox="0 0 640 360" role="img" aria-label="长方体分成若干层，每层小正方体个数乘以层数就是体积">
+      <text class="count-text" id="countText" x="320" y="26" text-anchor="middle"></text>
+      <g id="slabs"></g>
+      <g id="dims">
+        <line class="dim-line" id="lenLine"></line>
+        <line class="dim-tick" id="lenT1"></line>
+        <line class="dim-tick" id="lenT2"></line>
+        <text class="dim-text" id="lenText" text-anchor="middle"></text>
+
+        <line class="dim-line" id="widLine"></line>
+        <text class="dim-text" id="widText" text-anchor="start"></text>
+
+        <line class="dim-line dashed" id="heiLine"></line>
+        <line class="dim-tick" id="heiT1"></line>
+        <line class="dim-tick" id="heiT2"></line>
+        <text class="dim-text" id="heiText" text-anchor="middle"></text>
+      </g>
+    </svg>
+    <div class="stats" aria-live="polite">
+      <span class="stat">每层 <b id="layerNow">12</b> 个</span>
+      <span class="stat">层数 <b id="hNow">2</b></span>
+      <span class="stat" id="volStat">体积 <b id="volNow">?</b> 立方厘米</span>
+    </div>
+  </section>
+
+  <div class="stepper" aria-hidden="true">
+    <span class="step on" id="step1">1 看长方体</span>
+    <span class="step" id="step2">2 分层数</span>
+    <span class="step" id="step3">3 结论</span>
+  </div>
+
+  <section class="controls">
+    <button id="action" type="button">🔢 一层一层数</button>
+    <button id="auto" class="ghost" type="button">▶ 自动演示</button>
+    <label class="adjust">长
+      <input id="lIn" type="range" min="2" max="5" step="1" value="4" aria-label="调整长方体的长">
+      <output id="lVal">4</output>
+    </label>
+    <label class="adjust">宽
+      <input id="wIn" type="range" min="2" max="4" step="1" value="3" aria-label="调整长方体的宽">
+      <output id="wVal">3</output>
+    </label>
+    <label class="adjust">高
+      <input id="hIn" type="range" min="2" max="4" step="1" value="2" aria-label="调整长方体的高">
+      <output id="hVal">2</output>
+    </label>
+  </section>
+
+  <p class="line" id="line" aria-live="polite">长 4、宽 3、高 2 厘米的长方体。先数一层有多少个，再看一共有几层。</p>
+
+  <section class="result" id="result" hidden>
+    <div class="result-k">结论</div>
+    <p class="formula">长方体体积 = 长 × 宽 × 高</p>
+    <p class="calc" id="calc">4 × 3 × 2 = 24（立方厘米）</p>
+    <p class="note" id="note">每层 4 × 3 = 12 个小正方体，一共 2 层，12 × 2 = 24 个，体积就是 24 立方厘米。</p>
+    <p class="hint">口诀：长乘宽乘高，体积算得牢。易错：长、宽、高要统一单位；体积单位要带「立方」。</p>
+  </section>
+
+  <footer class="foot">
+    <span>图解数学 · 卡片 14 / 14</span>
+    <button class="ghost" id="reset" type="button">↺ 重置</button>
+  </footer>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  var U = 28;                  /* 1 厘米 = 28px */
+  var DEPTH = U / 2;           /* 等轴测深度偏移 */
+  var GAP = 9;                 /* 层与层之间留的缝 */
+  var YBASE = 296;             /* 最底层底边高度，buildSlabs 里按层数重算 */
+
+  var lN = 4;                  /* 长 2~5 */
+  var wN = 3;                  /* 宽 2~4 */
+  var hN = 2;                  /* 高 2~4 */
+  var state = 'idle';          /* idle | counting | done */
+  var shown = 0;
+  var countTimer = null;
+  var autoTimers = [];
+  var autoPlaying = false;
+
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  var board = document.getElementById('board');
+  var slabsGroup = document.getElementById('slabs');
+  var countText = document.getElementById('countText');
+  var lenLine = document.getElementById('lenLine');
+  var lenT1 = document.getElementById('lenT1');
+  var lenT2 = document.getElementById('lenT2');
+  var lenText = document.getElementById('lenText');
+  var widLine = document.getElementById('widLine');
+  var widText = document.getElementById('widText');
+  var heiLine = document.getElementById('heiLine');
+  var heiT1 = document.getElementById('heiT1');
+  var heiT2 = document.getElementById('heiT2');
+  var heiText = document.getElementById('heiText');
+  var layerNow = document.getElementById('layerNow');
+  var hNow = document.getElementById('hNow');
+  var volStat = document.getElementById('volStat');
+  var volNow = document.getElementById('volNow');
+  var actionBtn = document.getElementById('action');
+  var autoBtn = document.getElementById('auto');
+  var resetBtn = document.getElementById('reset');
+  var lIn = document.getElementById('lIn');
+  var wIn = document.getElementById('wIn');
+  var hIn = document.getElementById('hIn');
+  var lVal = document.getElementById('lVal');
+  var wVal = document.getElementById('wVal');
+  var hVal = document.getElementById('hVal');
+  var lineEl = document.getElementById('line');
+  var resultEl = document.getElementById('result');
+  var calcEl = document.getElementById('calc');
+  var noteEl = document.getElementById('note');
+  var step1 = document.getElementById('step1');
+  var step2 = document.getElementById('step2');
+  var step3 = document.getElementById('step3');
+
+  var slabNodes = [];
+
+  function toggle(node, visible) {
+    if (visible) {
+      node.removeAttribute('hidden');
+    } else {
+      node.setAttribute('hidden', '');
+    }
+  }
+
+  function el(tag, attrs) {
+    var node = document.createElementNS(SVG_NS, tag);
+    for (var k in attrs) {
+      if (Object.prototype.hasOwnProperty.call(attrs, k)) {
+        node.setAttribute(k, attrs[k]);
+      }
+    }
+    return node;
+  }
+
+  function setStep(n) {
+    step1.className = 'step' + (n === 1 ? ' on' : '');
+    step2.className = 'step' + (n === 2 ? ' on' : '');
+    step3.className = 'step' + (n === 3 ? ' on' : '');
+  }
+
+  function layerCount() {
+    return lN * wN;
+  }
+
+  function volume() {
+    return lN * wN * hN;
+  }
+
+  function slabHeight() {
+    return wN * DEPTH;
+  }
+  function buildSlabs() {
+    var x0 = (640 - (lN * U + wN * DEPTH)) / 2;
+    var slabH = wN * DEPTH;
+    var totalH = hN * slabH + (hN - 1) * GAP;
+    var i, j, y, node, g;
+
+    /* 按层数动态排版：顶部固定留白，整体高度随层数收缩 */
+    YBASE = 46 + totalH;
+    board.setAttribute('viewBox', '0 0 640 ' + (YBASE + 52));
+
+    slabsGroup.textContent = '';
+    slabNodes = [];
+
+    for (i = 0; i < hN; i++) {
+      y = YBASE - i * (slabHeight() + GAP);
+      g = el('g', {});
+
+      g.appendChild(el('polygon', {
+        points: x0 + ',' + y + ' '
+          + (x0 + lN * U) + ',' + y + ' '
+          + (x0 + lN * U + wN * DEPTH) + ',' + (y - wN * DEPTH) + ' '
+          + (x0 + wN * DEPTH) + ',' + (y - wN * DEPTH),
+        'class': 'slab-face'
+      }));
+
+      for (j = 0; j <= wN; j++) {
+        g.appendChild(el('line', {
+          x1: x0 + j * DEPTH, y1: y - j * DEPTH,
+          x2: x0 + lN * U + j * DEPTH, y2: y - j * DEPTH,
+          'class': 'slab-grid'
+        }));
+      }
+      for (j = 0; j <= lN; j++) {
+        g.appendChild(el('line', {
+          x1: x0 + j * U, y1: y,
+          x2: x0 + j * U + wN * DEPTH, y2: y - wN * DEPTH,
+          'class': 'slab-grid'
+        }));
+      }
+
+      g.appendChild(el('text', {
+        x: x0 + lN * U + wN * DEPTH + 8,
+        y: y - wN * DEPTH / 2 + 4,
+        'class': 'layer-tag'
+      }));
+      g.lastChild.textContent = '第 ' + (i + 1) + ' 层';
+
+      slabsGroup.appendChild(g);
+      slabNodes.push(g);
+
+      /* 尺寸标注只画一份 */
+      if (i === 0) {
+        lenLine.setAttribute('x1', x0);
+        lenLine.setAttribute('x2', x0 + lN * U);
+        lenLine.setAttribute('y1', YBASE + 20);
+        lenLine.setAttribute('y2', YBASE + 20);
+        lenT1.setAttribute('x1', x0);
+        lenT1.setAttribute('x2', x0);
+        lenT1.setAttribute('y1', YBASE + 14);
+        lenT1.setAttribute('y2', YBASE + 26);
+        lenT2.setAttribute('x1', x0 + lN * U);
+        lenT2.setAttribute('x2', x0 + lN * U);
+        lenT2.setAttribute('y1', YBASE + 14);
+        lenT2.setAttribute('y2', YBASE + 26);
+        lenText.setAttribute('x', x0 + lN * U / 2);
+        lenText.setAttribute('y', YBASE + 42);
+        lenText.textContent = '长 = ' + lN + ' 厘米';
+
+        widLine.setAttribute('x1', x0 + lN * U);
+        widLine.setAttribute('y1', YBASE);
+        widLine.setAttribute('x2', x0 + lN * U + wN * DEPTH);
+        widLine.setAttribute('y2', YBASE - wN * DEPTH);
+        widText.setAttribute('x', x0 + lN * U + wN * DEPTH + 10);
+        widText.setAttribute('y', YBASE - wN * DEPTH / 2 + 22);
+        widText.textContent = '宽 = ' + wN + ' 厘米';
+      }
+    }
+
+    var topY = YBASE - (hN - 1) * (slabHeight() + GAP) - wN * DEPTH;
+
+    heiLine.setAttribute('x1', x0 - 16);
+    heiLine.setAttribute('x2', x0 - 16);
+    heiLine.setAttribute('y1', YBASE);
+    heiLine.setAttribute('y2', topY);
+    heiT1.setAttribute('x1', x0 - 22);
+    heiT1.setAttribute('x2', x0 - 10);
+    heiT1.setAttribute('y1', YBASE);
+    heiT1.setAttribute('y2', YBASE);
+    heiT2.setAttribute('x1', x0 - 22);
+    heiT2.setAttribute('x2', x0 - 10);
+    heiT2.setAttribute('y1', topY);
+    heiT2.setAttribute('y2', topY);
+    heiText.setAttribute('x', x0 - 28);
+    heiText.setAttribute('y', (YBASE + topY) / 2);
+    heiText.setAttribute('transform', 'rotate(-90 ' + (x0 - 28) + ' ' + ((YBASE + topY) / 2) + ')');
+    heiText.textContent = '高 = ' + hN + ' 层';
+  }
+
+  function showAllSlabs() {
+    for (var i = 0; i < slabNodes.length; i++) {
+      toggle(slabNodes[i], true);
+    }
+  }
+
+  function hideAllSlabs() {
+    for (var i = 0; i < slabNodes.length; i++) {
+      toggle(slabNodes[i], false);
+    }
+  }
+
+  function render() {
+    var done = state === 'done';
+
+    layerNow.textContent = String(layerCount());
+    hNow.textContent = String(hN);
+    volNow.textContent = done ? String(volume()) : '?';
+    volStat.className = 'stat' + (done ? ' done' : '');
+
+    lIn.value = String(lN);
+    wIn.value = String(wN);
+    hIn.value = String(hN);
+    lVal.textContent = String(lN);
+    wVal.textContent = String(wN);
+    hVal.textContent = String(hN);
+
+    if (state === 'idle') {
+      countText.textContent = '每层 ' + lN + ' × ' + wN + ' 个，共 ' + hN + ' 层';
+      lineEl.textContent = '长 ' + lN + '、宽 ' + wN + '、高 ' + hN
+        + ' 厘米的长方体。先数一层有多少个，再看一共有几层。';
+      actionBtn.textContent = '🔢 一层一层数';
+    } else if (state === 'counting') {
+      countText.textContent = '已数 ' + shown + ' 层：' + shown + ' × ' + layerCount() + ' = ' + (shown * layerCount()) + ' 个';
+      lineEl.textContent = '正在一层一层地数……已经数了 ' + shown + ' 层，共 ' + (shown * layerCount()) + ' 个小正方体。';
+      actionBtn.textContent = '🔢 数着…';
+    } else {
+      countText.textContent = '共 ' + hN + ' 层，每层 ' + layerCount() + ' 个，一共 ' + volume() + ' 个';
+      lineEl.textContent = '每层 ' + lN + ' × ' + wN + ' = ' + layerCount() + ' 个，共 ' + hN
+        + ' 层，' + layerCount() + ' × ' + hN + ' = ' + volume() + ' 个，体积就是 ' + volume() + ' 立方厘米。';
+      actionBtn.textContent = '↺ 再来一次';
+    }
+
+    resultEl.hidden = !done;
+    if (done) {
+      calcEl.textContent = lN + ' × ' + wN + ' × ' + hN + ' = ' + volume() + '（立方厘米）';
+      noteEl.textContent = '每层 ' + lN + ' × ' + wN + ' = ' + layerCount() + ' 个小正方体，一共 ' + hN
+        + ' 层，' + layerCount() + ' × ' + hN + ' = ' + volume() + ' 个，体积就是 ' + volume() + ' 立方厘米。';
+    }
+
+    setStep(state === 'idle' ? 1 : (state === 'counting' ? 2 : 3));
+  }
+
+  function cancelCount() {
+    if (countTimer !== null) {
+      clearTimeout(countTimer);
+      countTimer = null;
+    }
+    if (state === 'counting') {
+      state = 'idle';
+      shown = 0;
+      showAllSlabs();
+    }
+  }
+
+  function stepCount(i) {
+    if (state !== 'counting') { return; }
+    if (i >= hN) {
+      countTimer = setTimeout(finishCount, 300);
+      return;
+    }
+    toggle(slabNodes[i], true);
+    shown = i + 1;
+    render();
+    countTimer = setTimeout(function () {
+      stepCount(i + 1);
+    }, 320);
+  }
+
+  function finishCount() {
+    countTimer = null;
+    state = 'done';
+    showAllSlabs();
+    render();
+    if (autoPlaying) {
+      autoTimers.push(setTimeout(function () {
+        stopAuto();
+      }, 1700));
+    }
+  }
+
+  function countLayers() {
+    if (state !== 'idle') { return; }
+    state = 'counting';
+    shown = 0;
+    hideAllSlabs();
+    render();
+    stepCount(0);
+  }
+
+  function clearAutoTimers() {
+    for (var i = 0; i < autoTimers.length; i++) {
+      clearTimeout(autoTimers[i]);
+    }
+    autoTimers = [];
+  }
+
+  function setAutoUi(playing) {
+    autoPlaying = playing;
+    autoBtn.textContent = playing ? '■ 停止播放' : '▶ 自动演示';
+    autoBtn.className = 'ghost' + (playing ? ' playing' : '');
+  }
+
+  function stopAuto() {
+    clearAutoTimers();
+    setAutoUi(false);
+  }
+
+  function resetAll() {
+    stopAuto();
+    cancelCount();
+    lN = 4;
+    wN = 3;
+    hN = 2;
+    state = 'idle';
+    shown = 0;
+    buildSlabs();
+    showAllSlabs();
+    render();
+  }
+
+  function playAuto() {
+    if (autoPlaying) {
+      stopAuto();
+      return;
+    }
+    resetAll();
+    setAutoUi(true);
+    autoTimers.push(setTimeout(countLayers, 450));
+  }
+
+  actionBtn.addEventListener('click', function () {
+    stopAuto();
+    if (state === 'done') {
+      resetAll();
+    } else {
+      countLayers();
+    }
+  });
+
+  function onAdjust() {
+    stopAuto();
+    cancelCount();
+    state = 'idle';
+    shown = 0;
+    lN = Number(lIn.value);
+    wN = Number(wIn.value);
+    hN = Number(hIn.value);
+    buildSlabs();
+    showAllSlabs();
+    render();
+  }
+
+  lIn.addEventListener('input', onAdjust);
+  wIn.addEventListener('input', onAdjust);
+  hIn.addEventListener('input', onAdjust);
+  resetBtn.addEventListener('click', resetAll);
+  autoBtn.addEventListener('click', playAuto);
+
+  buildSlabs();
+  showAllSlabs();
+  render();
+})();
+</script>
+</body>
+</html>

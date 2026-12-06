@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>乘法分配律 · 图解数学</title>
+<style>
+  :root {
+    --bg: #f1f5f9;
+    --card: #ffffff;
+    --ink: #0f172a;
+    --muted: #64748b;
+    --line: #e2e8f0;
+    --soft: #f8fafc;
+    --chip: #e2e8f0;
+    --brand: #2563eb;
+    --brand-ink: #1d4ed8;
+    --board: #eff6ff;
+    --rest: #dbeafe;
+    --rest-line: #2563eb;
+    --alt: #fde68a;
+    --alt-line: #d97706;
+    --ok: #047857;
+    --ok-bg: #ecfdf5;
+    --ok-line: #a7f3d0;
+    --danger: #ef4444;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #020617;
+      --card: #0f172a;
+      --ink: #e2e8f0;
+      --muted: #94a3b8;
+      --line: #1e293b;
+      --soft: #111c31;
+      --chip: #1e293b;
+      --brand: #3b82f6;
+      --brand-ink: #93c5fd;
+      --board: #0b1220;
+      --rest: #1e3a8a;
+      --rest-line: #60a5fa;
+      --alt: #78350f;
+      --alt-line: #fbbf24;
+      --ok: #6ee7b7;
+      --ok-bg: #052e2b;
+      --ok-line: #065f46;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px 14px 48px;
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.65 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .card {
+    max-width: 760px;
+    margin: 0 auto;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    padding: 22px;
+    box-shadow: 0 12px 34px -20px rgba(15, 23, 42, .3);
+  }
+  .tag {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .02em;
+    color: #fff;
+    background: var(--brand);
+    padding: 3px 10px;
+    border-radius: 999px;
+  }
+  h1 { font-size: 24px; line-height: 1.3; margin: 10px 0 6px; }
+  .q { margin: 0 0 16px; color: var(--muted); font-size: 15px; }
+
+  .stage {
+    background: var(--board);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 4px;
+    overflow: hidden;
+  }
+  svg { display: block; width: 100%; height: auto; }
+  /* SVG 元素不识别 HTML 的 hidden 属性，需要显式落地为 display:none */
+  svg [hidden] { display: none; }
+
+  .rect-a { fill: var(--rest); stroke: var(--rest-line); stroke-width: 2; }
+  .rect-b { fill: var(--alt); stroke: var(--alt-line); stroke-width: 2; }
+  #partA, #partB { transition: transform .6s ease; }
+  .split #partA { transform: translate(-10px, 0); }
+  .split #partB { transform: translate(10px, 0); }
+  #divider { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 6 5; transition: opacity .3s; }
+  .split #divider { opacity: 0; }
+  .area-label { font-size: 13px; font-weight: 700; fill: var(--ink); opacity: 0; transition: opacity .35s .15s; }
+  .split .area-label { opacity: 1; }
+  .dim-line { stroke: var(--muted); stroke-width: 1.5; }
+  .dim-tick { stroke: var(--muted); stroke-width: 1.5; }
+  .dim-text { font-size: 13px; font-weight: 600; fill: var(--muted); }
+
+  .stats {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    padding: 9px 8px 5px;
+  }
+  .stat {
+    font-size: 13px;
+    color: var(--muted);
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 3px 11px;
+  }
+  .stat b { color: var(--ink); font-variant-numeric: tabular-nums; }
+  .stat.done { color: var(--ok); border-color: var(--ok-line); background: var(--ok-bg); }
+  .stat.done b { color: var(--ok); }
+
+  .stepper { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 2px; }
+  .step {
+    font-size: 12px;
+    padding: 3px 11px;
+    border-radius: 999px;
+    background: var(--chip);
+    color: var(--muted);
+    transition: background .25s, color .25s;
+  }
+  .step.on { background: var(--brand); color: #fff; }
+
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 12px 0 2px; }
+  button {
+    appearance: none;
+    border: 0;
+    border-radius: 999px;
+    background: var(--brand);
+    color: #fff;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    padding: 10px 20px;
+    cursor: pointer;
+    transition: background .2s, transform .1s;
+  }
+  button:hover { background: var(--brand-ink); }
+  button:active { transform: scale(.97); }
+  button.ghost {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--line);
+    padding: 9px 16px;
+    font-weight: 500;
+  }
+  button.ghost:hover { color: var(--ink); background: var(--soft); }
+  button.ghost.playing { color: var(--danger); border-color: var(--danger); }
+
+  .adjust {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--muted);
+    padding: 7px 12px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--soft);
+  }
+  .adjust input { width: 66px; accent-color: var(--brand); margin: 0; }
+  .adjust output { font-variant-numeric: tabular-nums; color: var(--ink); font-weight: 600; min-width: 12px; }
+
+  .line {
+    min-height: 52px;
+    margin: 12px 0 0;
+    padding: 12px 14px;
+    background: var(--soft);
+    border-left: 3px solid var(--brand);
+    border-radius: 10px;
+    font-size: 15px;
+  }
+
+  .result {
+    margin-top: 14px;
+    padding: 16px 18px;
+    border-radius: 14px;
+    background: var(--ok-bg);
+    border: 1px solid var(--ok-line);
+    animation: pop .35s ease both;
+  }
+  @keyframes pop {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
+  .result-k { font-size: 12px; font-weight: 700; letter-spacing: .14em; color: var(--ok); }
+  .formula { margin: 6px 0 2px; font-size: 19px; font-weight: 700; }
+  .calc { margin: 0; color: var(--muted); font-size: 15px; font-variant-numeric: tabular-nums; }
+  .note { margin: 8px 0 0; font-size: 14px; color: var(--ok); }
+  .hint { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+
+  .foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 16px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .foot button { padding: 6px 13px; font-size: 13px; }
+
+  @media (max-width: 520px) {
+    .card { padding: 16px; border-radius: 16px; }
+    h1 { font-size: 20px; }
+    .controls { gap: 9px; }
+    .adjust input { width: 54px; }
+  }
+</style>
+</head>
+<body>
+<main class="card">
+  <header>
+    <span class="tag">四年级下 · 乘法分配律</span>
+    <h1>乘法分配律</h1>
+    <p class="q">长 4 + 6 米、宽 5 米的长方形，整块算和分成两块算，结果会一样吗？</p>
+  </header>
+
+  <section class="stage" aria-label="长方形分成两块计算面积的演示">
+    <svg id="board" viewBox="0 0 640 332" role="img" aria-label="一个长方形分成左右两块，整块计算和分块计算面积相同">
+      <g id="partA">
+        <rect id="rectA" class="rect-a"></rect>
+        <text id="areaA" class="area-label" text-anchor="middle"></text>
+      </g>
+      <g id="partB">
+        <rect id="rectB" class="rect-b"></rect>
+        <text id="areaB" class="area-label" text-anchor="middle"></text>
+      </g>
+      <line id="divider"></line>
+
+      <g id="dims">
+        <line id="wLineA" class="dim-line"></line>
+        <line id="wT1" class="dim-tick"></line>
+        <line id="wT2" class="dim-tick"></line>
+        <text id="wTextA" class="dim-text" text-anchor="middle"></text>
+        <line id="wLineB" class="dim-line"></line>
+        <line id="wT3" class="dim-tick"></line>
+        <line id="wT4" class="dim-tick"></line>
+        <text id="wTextB" class="dim-text" text-anchor="middle"></text>
+        <line id="hLine" class="dim-line"></line>
+        <line id="hT1" class="dim-tick"></line>
+        <line id="hT2" class="dim-tick"></line>
+        <text id="hText" class="dim-text" text-anchor="middle"></text>
+      </g>
+    </svg>
+    <div class="stats" aria-live="polite">
+      <span class="stat" id="totalStat">整块 = <b id="totalNow">?</b></span>
+      <span class="stat" id="twoStat">两块和 = <b id="twoNow">?</b></span>
+    </div>
+  </section>
+
+  <div class="stepper" aria-hidden="true">
+    <span class="step on" id="step1">1 看长方形</span>
+    <span class="step" id="step2">2 分成两块</span>
+    <span class="step" id="step3">3 结论</span>
+  </div>
+
+  <section class="controls">
+    <button id="action" type="button">✂️ 分开算</button>
+    <button id="auto" class="ghost" type="button">▶ 自动演示</button>
+    <label class="adjust">左段
+      <input id="aIn" type="range" min="2" max="5" step="1" value="4" aria-label="调整左边一段的长度">
+      <output id="aVal">4</output>
+    </label>
+    <label class="adjust">右段
+      <input id="bIn" type="range" min="3" max="7" step="1" value="6" aria-label="调整右边一段的长度">
+      <output id="bVal">6</output>
+    </label>
+    <label class="adjust">宽
+      <input id="cIn" type="range" min="2" max="5" step="1" value="5" aria-label="调整长方形的宽">
+      <output id="cVal">5</output>
+    </label>
+  </section>
+
+  <p class="line" id="line" aria-live="polite">长方形长 4 + 6 = 10 米，宽 5 米。整块算面积，和分成两块再相加，结果会一样吗？</p>
+
+  <section class="result" id="result" hidden>
+    <div class="result-k">结论</div>
+    <p class="formula">(a + b) × c = a × c + b × c</p>
+    <p class="calc" id="calc">(4 + 6) × 5 = 10 × 5 = 50；4 × 5 + 6 × 5 = 20 + 30 = 50</p>
+    <p class="note" id="note">把 (4 + 6) 个 5 拆成 4 个 5 加 6 个 5，总数不变。</p>
+    <p class="hint">口诀：括号外的数，要乘括号里的每一项。易错：只乘第一项，漏掉第二项。</p>
+  </section>
+
+  <footer class="foot">
+    <span>图解数学 · 卡片 12 / 14</span>
+    <button class="ghost" id="reset" type="button">↺ 重置</button>
+  </footer>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  var G = 34;                 /* 1 米 = 34px */
+  var YBASE = 262;            /* 长方形底边高度 */
+
+  var aN = 4;                 /* 左段长 2~5 */
+  var bN = 6;                 /* 右段长 3~7 */
+  var cN = 5;                 /* 宽 2~5 */
+  var state = 'whole';        /* whole | splitting | split */
+  var splitTimer = null;
+  var autoTimers = [];
+  var autoPlaying = false;
+
+  var board = document.getElementById('board');
+  var rectA = document.getElementById('rectA');
+  var rectB = document.getElementById('rectB');
+  var areaA = document.getElementById('areaA');
+  var areaB = document.getElementById('areaB');
+  var divider = document.getElementById('divider');
+  var wLineA = document.getElementById('wLineA');
+  var wT1 = document.getElementById('wT1');
+  var wT2 = document.getElementById('wT2');
+  var wTextA = document.getElementById('wTextA');
+  var wLineB = document.getElementById('wLineB');
+  var wT3 = document.getElementById('wT3');
+  var wT4 = document.getElementById('wT4');
+  var wTextB = document.getElementById('wTextB');
+  var hLine = document.getElementById('hLine');
+  var hT1 = document.getElementById('hT1');
+  var hT2 = document.getElementById('hT2');
+  var hText = document.getElementById('hText');
+  var totalStat = document.getElementById('totalStat');
+  var totalNow = document.getElementById('totalNow');
+  var twoStat = document.getElementById('twoStat');
+  var twoNow = document.getElementById('twoNow');
+  var actionBtn = document.getElementById('action');
+  var autoBtn = document.getElementById('auto');
+  var resetBtn = document.getElementById('reset');
+  var aIn = document.getElementById('aIn');
+  var bIn = document.getElementById('bIn');
+  var cIn = document.getElementById('cIn');
+  var aVal = document.getElementById('aVal');
+  var bVal = document.getElementById('bVal');
+  var cVal = document.getElementById('cVal');
+  var lineEl = document.getElementById('line');
+  var resultEl = document.getElementById('result');
+  var calcEl = document.getElementById('calc');
+  var noteEl = document.getElementById('note');
+  var step1 = document.getElementById('step1');
+  var step2 = document.getElementById('step2');
+  var step3 = document.getElementById('step3');
+
+  function totalArea() {
+    return (aN + bN) * cN;
+  }
+
+  function setStep(n) {
+    step1.className = 'step' + (n === 1 ? ' on' : '');
+    step2.className = 'step' + (n === 2 ? ' on' : '');
+    step3.className = 'step' + (n === 3 ? ' on' : '');
+  }
+
+  function layout() {
+    var x0 = (640 - (aN + bN) * G) / 2;
+    var top = YBASE - cN * G;
+    var xa = x0 + aN * G;
+
+    rectA.setAttribute('x', x0);
+    rectA.setAttribute('y', top);
+    rectA.setAttribute('width', aN * G);
+    rectA.setAttribute('height', cN * G);
+    rectB.setAttribute('x', xa);
+    rectB.setAttribute('y', top);
+    rectB.setAttribute('width', bN * G);
+    rectB.setAttribute('height', cN * G);
+
+    divider.setAttribute('x1', xa);
+    divider.setAttribute('x2', xa);
+    divider.setAttribute('y1', top);
+    divider.setAttribute('y2', YBASE);
+
+    areaA.setAttribute('x', x0 + aN * G / 2);
+    areaA.setAttribute('y', top + cN * G / 2 + 5);
+    areaA.textContent = aN + ' × ' + cN + ' = ' + (aN * cN);
+    areaB.setAttribute('x', xa + bN * G / 2);
+    areaB.setAttribute('y', top + cN * G / 2 + 5);
+    areaB.textContent = bN + ' × ' + cN + ' = ' + (bN * cN);
+
+    wLineA.setAttribute('x1', x0);
+    wLineA.setAttribute('x2', xa);
+    wLineA.setAttribute('y1', YBASE + 24);
+    wLineA.setAttribute('y2', YBASE + 24);
+    wT1.setAttribute('x1', x0);
+    wT1.setAttribute('x2', x0);
+    wT1.setAttribute('y1', YBASE + 18);
+    wT1.setAttribute('y2', YBASE + 30);
+    wT2.setAttribute('x1', xa);
+    wT2.setAttribute('x2', xa);
+    wT2.setAttribute('y1', YBASE + 18);
+    wT2.setAttribute('y2', YBASE + 30);
+    wTextA.setAttribute('x', x0 + aN * G / 2);
+    wTextA.setAttribute('y', YBASE + 48);
+    wTextA.textContent = '左段 = ' + aN + ' 米';
+
+    wLineB.setAttribute('x1', xa);
+    wLineB.setAttribute('x2', xa + bN * G);
+    wLineB.setAttribute('y1', YBASE + 24);
+    wLineB.setAttribute('y2', YBASE + 24);
+    wT3.setAttribute('x1', xa + bN * G);
+    wT3.setAttribute('x2', xa + bN * G);
+    wT3.setAttribute('y1', YBASE + 18);
+    wT3.setAttribute('y2', YBASE + 30);
+    wT4.setAttribute('x1', xa);
+    wT4.setAttribute('x2', xa);
+    wT4.setAttribute('y1', YBASE + 18);
+    wT4.setAttribute('y2', YBASE + 30);
+    wTextB.setAttribute('x', xa + bN * G / 2);
+    wTextB.setAttribute('y', YBASE + 48);
+    wTextB.textContent = '右段 = ' + bN + ' 米';
+
+    hLine.setAttribute('x1', x0 - 20);
+    hLine.setAttribute('x2', x0 - 20);
+    hLine.setAttribute('y1', top);
+    hLine.setAttribute('y2', YBASE);
+    hT1.setAttribute('x1', x0 - 26);
+    hT1.setAttribute('x2', x0 - 14);
+    hT1.setAttribute('y1', top);
+    hT1.setAttribute('y2', top);
+    hT2.setAttribute('x1', x0 - 26);
+    hT2.setAttribute('x2', x0 - 14);
+    hT2.setAttribute('y1', YBASE);
+    hT2.setAttribute('y2', YBASE);
+    hText.setAttribute('x', x0 - 34);
+    hText.setAttribute('y', top + cN * G / 2);
+    hText.setAttribute('transform', 'rotate(-90 ' + (x0 - 34) + ' ' + (top + cN * G / 2) + ')');
+    hText.textContent = '宽 = ' + cN + ' 米';
+  }
+
+  function render() {
+    var animated = state !== 'whole';
+    var done = state === 'split';
+
+    board.setAttribute('class', animated ? 'split' : '');
+    aIn.value = String(aN);
+    bIn.value = String(bN);
+    cIn.value = String(cN);
+    aVal.textContent = String(aN);
+    bVal.textContent = String(bN);
+    cVal.textContent = String(cN);
+
+    totalNow.textContent = done ? String(totalArea()) : '?';
+    twoNow.textContent = done ? String(aN * cN + bN * cN) : '?';
+    totalStat.className = 'stat' + (done ? ' done' : '');
+    twoStat.className = 'stat' + (done ? ' done' : '');
+
+    actionBtn.textContent = done ? '↺ 再来一次' : (animated ? '✂️ 分开中…' : '✂️ 分开算');
+
+    if (state === 'whole') {
+      lineEl.textContent = '长方形长 ' + aN + ' + ' + bN + ' = ' + (aN + bN) + ' 米，宽 ' + cN
+        + ' 米。整块算面积，和分成两块再相加，结果会一样吗？';
+    } else if (state === 'splitting') {
+      lineEl.textContent = '正在沿虚线把长方形分成两块……';
+    } else {
+      lineEl.textContent = '整块 (' + aN + ' + ' + bN + ') × ' + cN + ' = ' + (aN + bN) * cN
+        + '；分块 ' + aN + ' × ' + cN + ' = ' + (aN * cN) + '，' + bN + ' × ' + cN + ' = ' + (bN * cN)
+        + '，合起来也是 ' + (aN * cN + bN * cN) + '。结果一样！';
+    }
+
+    resultEl.hidden = !done;
+    if (done) {
+      calcEl.textContent = '(' + aN + ' + ' + bN + ') × ' + cN + ' = ' + (aN + bN) + ' × ' + cN + ' = ' + totalArea()
+        + '；' + aN + ' × ' + cN + ' + ' + bN + ' × ' + cN + ' = ' + (aN * cN) + ' + ' + (bN * cN) + ' = ' + (aN * cN + bN * cN);
+      noteEl.textContent = '把 (' + aN + ' + ' + bN + ') 个 ' + cN + ' 拆成 ' + aN + ' 个 ' + cN
+        + ' 加 ' + bN + ' 个 ' + cN + '，总数不变。';
+    }
+
+    setStep(state === 'whole' ? 1 : (state === 'splitting' ? 2 : 3));
+  }
+
+  function cancelSplit() {
+    if (splitTimer !== null) {
+      clearTimeout(splitTimer);
+      splitTimer = null;
+    }
+  }
+
+  function finishSplit() {
+    splitTimer = null;
+    state = 'split';
+    render();
+    if (autoPlaying) {
+      autoTimers.push(setTimeout(function () {
+        stopAuto();
+      }, 1600));
+    }
+  }
+
+  function split() {
+    if (state !== 'whole') { return; }
+    state = 'splitting';
+    render();
+    splitTimer = setTimeout(finishSplit, 650);
+  }
+
+  function clearAutoTimers() {
+    for (var i = 0; i < autoTimers.length; i++) {
+      clearTimeout(autoTimers[i]);
+    }
+    autoTimers = [];
+  }
+
+  function setAutoUi(playing) {
+    autoPlaying = playing;
+    autoBtn.textContent = playing ? '■ 停止播放' : '▶ 自动演示';
+    autoBtn.className = 'ghost' + (playing ? ' playing' : '');
+  }
+
+  function stopAuto() {
+    clearAutoTimers();
+    setAutoUi(false);
+  }
+
+  function resetAll() {
+    stopAuto();
+    cancelSplit();
+    state = 'whole';
+    aN = 4;
+    bN = 6;
+    cN = 5;
+    layout();
+    render();
+  }
+
+  function playAuto() {
+    if (autoPlaying) {
+      stopAuto();
+      return;
+    }
+    resetAll();
+    setAutoUi(true);
+    autoTimers.push(setTimeout(split, 500));
+  }
+
+  actionBtn.addEventListener('click', function () {
+    stopAuto();
+    if (state === 'split') {
+      state = 'whole';
+      render();
+    } else {
+      split();
+    }
+  });
+
+  function onAdjust() {
+    stopAuto();
+    cancelSplit();
+    state = 'whole';
+    aN = Number(aIn.value);
+    bN = Number(bIn.value);
+    cN = Number(cIn.value);
+    layout();
+    render();
+  }
+
+  aIn.addEventListener('input', onAdjust);
+  bIn.addEventListener('input', onAdjust);
+  cIn.addEventListener('input', onAdjust);
+  resetBtn.addEventListener('click', resetAll);
+  autoBtn.addEventListener('click', playAuto);
+
+  layout();
+  render();
+})();
+</script>
+</body>
+</html>

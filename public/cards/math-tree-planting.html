@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>植树问题 · 图解数学</title>
+<style>
+  :root {
+    --bg: #f1f5f9;
+    --card: #ffffff;
+    --ink: #0f172a;
+    --muted: #64748b;
+    --line: #e2e8f0;
+    --soft: #f8fafc;
+    --chip: #e2e8f0;
+    --brand: #2563eb;
+    --brand-ink: #1d4ed8;
+    --board: #eff6ff;
+    --rest: #dbeafe;
+    --rest-line: #2563eb;
+    --alt: #fde68a;
+    --alt-line: #d97706;
+    --ok: #047857;
+    --ok-bg: #ecfdf5;
+    --ok-line: #a7f3d0;
+    --danger: #ef4444;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #020617;
+      --card: #0f172a;
+      --ink: #e2e8f0;
+      --muted: #94a3b8;
+      --line: #1e293b;
+      --soft: #111c31;
+      --chip: #1e293b;
+      --brand: #3b82f6;
+      --brand-ink: #93c5fd;
+      --board: #0b1220;
+      --rest: #1e3a8a;
+      --rest-line: #60a5fa;
+      --alt: #78350f;
+      --alt-line: #fbbf24;
+      --ok: #6ee7b7;
+      --ok-bg: #052e2b;
+      --ok-line: #065f46;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px 14px 48px;
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.65 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .card {
+    max-width: 760px;
+    margin: 0 auto;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    padding: 22px;
+    box-shadow: 0 12px 34px -20px rgba(15, 23, 42, .3);
+  }
+  .tag {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .02em;
+    color: #fff;
+    background: var(--brand);
+    padding: 3px 10px;
+    border-radius: 999px;
+  }
+  h1 { font-size: 24px; line-height: 1.3; margin: 10px 0 6px; }
+  .q { margin: 0 0 16px; color: var(--muted); font-size: 15px; }
+
+  .stage {
+    background: var(--board);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 4px;
+    overflow: hidden;
+  }
+  svg { display: block; width: 100%; height: auto; }
+  /* SVG 元素不识别 HTML 的 hidden 属性，需要显式落地为 display:none */
+  svg [hidden] { display: none; }
+
+  .road { fill: var(--chip); }
+  .road-tick { stroke: var(--muted); stroke-width: 1.5; opacity: .55; }
+  .road-tick.major { opacity: 1; }
+  .tree-trunk { stroke: var(--alt-line); stroke-width: 3; stroke-linecap: round; }
+  .tree-canopy { fill: var(--ok); }
+  .map-text { font-size: 13px; font-weight: 600; fill: var(--muted); }
+  .map-text.strong { fill: var(--ink); }
+
+  .stats {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    padding: 9px 8px 5px;
+  }
+  .stat {
+    font-size: 13px;
+    color: var(--muted);
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 3px 11px;
+  }
+  .stat b { color: var(--ink); font-variant-numeric: tabular-nums; }
+  .stat.done { color: var(--ok); border-color: var(--ok-line); background: var(--ok-bg); }
+  .stat.done b { color: var(--ok); }
+
+  .stepper { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 2px; }
+  .step {
+    font-size: 12px;
+    padding: 3px 11px;
+    border-radius: 999px;
+    background: var(--chip);
+    color: var(--muted);
+    transition: background .25s, color .25s;
+  }
+  .step.on { background: var(--brand); color: #fff; }
+
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 12px 0 2px; }
+  button {
+    appearance: none;
+    border: 0;
+    border-radius: 999px;
+    background: var(--brand);
+    color: #fff;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    padding: 10px 20px;
+    cursor: pointer;
+    transition: background .2s, transform .1s;
+  }
+  button:hover { background: var(--brand-ink); }
+  button:active { transform: scale(.97); }
+  button.ghost {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--line);
+    padding: 9px 16px;
+    font-weight: 500;
+  }
+  button.ghost:hover { color: var(--ink); background: var(--soft); }
+  button.ghost.playing { color: var(--danger); border-color: var(--danger); }
+
+  .seg {
+    display: inline-flex;
+    padding: 3px;
+    gap: 3px;
+    background: var(--soft);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+  }
+  .seg button {
+    background: transparent;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 600;
+    padding: 6px 11px;
+  }
+  .seg button:hover { background: var(--chip); color: var(--ink); }
+  .seg button.on { background: var(--brand); color: #fff; }
+
+  .line {
+    min-height: 52px;
+    margin: 12px 0 0;
+    padding: 12px 14px;
+    background: var(--soft);
+    border-left: 3px solid var(--brand);
+    border-radius: 10px;
+    font-size: 15px;
+  }
+
+  .result {
+    margin-top: 14px;
+    padding: 16px 18px;
+    border-radius: 14px;
+    background: var(--ok-bg);
+    border: 1px solid var(--ok-line);
+    animation: pop .35s ease both;
+  }
+  @keyframes pop {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
+  .result-k { font-size: 12px; font-weight: 700; letter-spacing: .14em; color: var(--ok); }
+  .formula { margin: 6px 0 2px; font-size: 19px; font-weight: 700; }
+  .calc { margin: 0; color: var(--muted); font-size: 15px; font-variant-numeric: tabular-nums; }
+  .note { margin: 8px 0 0; font-size: 14px; color: var(--ok); }
+  .hint { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+
+  .foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 16px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .foot button { padding: 6px 13px; font-size: 13px; }
+
+  @media (max-width: 520px) {
+    .card { padding: 16px; border-radius: 16px; }
+    h1 { font-size: 20px; }
+    .controls { gap: 9px; }
+    .seg button { padding: 6px 9px; }
+  }
+</style>
+</head>
+<body>
+<main class="card">
+  <header>
+    <span class="tag">五年级上 · 植树问题</span>
+    <h1>植树问题</h1>
+    <p class="q">100 米的小路，每隔 5 米种一棵树。两端都种，一共要种多少棵？</p>
+  </header>
+
+  <section class="stage" aria-label="在 100 米小路上种树的演示">
+    <svg id="board" viewBox="0 0 640 292" role="img" aria-label="100 米小路按间隔种树，两端是否种树棵数不同">
+      <text class="map-text strong" id="topText" x="320" y="32" text-anchor="middle">全长 100 米 · 每隔 5 米种一棵</text>
+
+      <g id="trees"></g>
+
+      <rect class="road" x="60" y="206" width="520" height="7" rx="3.5"></rect>
+      <g id="ticks"></g>
+
+      <text class="map-text" x="60" y="242" text-anchor="middle">0 米</text>
+      <text class="map-text" x="580" y="242" text-anchor="middle">100 米</text>
+      <text class="map-text" id="gapText" x="320" y="272" text-anchor="middle">每 5 米一段，共 20 段（个间隔）</text>
+    </svg>
+    <div class="stats" aria-live="polite">
+      <span class="stat" id="gapStat">间隔数 <b id="gapNow">?</b></span>
+      <span class="stat" id="treeStat">棵数 <b id="treeNow">?</b></span>
+    </div>
+  </section>
+
+  <div class="stepper" aria-hidden="true">
+    <span class="step on" id="step1">1 数间隔</span>
+    <span class="step" id="step2">2 种一种</span>
+    <span class="step" id="step3">3 结论</span>
+  </div>
+
+  <section class="controls">
+    <button id="action" type="button">🌳 种树</button>
+    <button id="auto" class="ghost" type="button">▶ 自动演示</button>
+    <span class="seg" role="group" aria-label="选择间隔长度">
+      <button id="gap5" class="on" type="button">5 米</button>
+      <button id="gap10" type="button">10 米</button>
+      <button id="gap20" type="button">20 米</button>
+      <button id="gap25" type="button">25 米</button>
+    </span>
+    <span class="seg" role="group" aria-label="选择种树方式">
+      <button id="modeBoth" class="on" type="button">两端都种</button>
+      <button id="modeOne" type="button">只种一端</button>
+      <button id="modeNone" type="button">两端不种</button>
+    </span>
+  </section>
+
+  <p class="line" id="line" aria-live="polite">100 米的小路，每隔 5 米种一棵。先看有多少个间隔，再想两端都种要加几棵。</p>
+
+  <section class="result" id="result" hidden>
+    <div class="result-k">结论</div>
+    <p class="formula" id="formula">两端都种：棵数 = 间隔数 + 1</p>
+    <p class="calc" id="calc">100 ÷ 5 = 20（个间隔）；20 + 1 = 21（棵）</p>
+    <p class="note" id="note">首尾两端各种一棵，所以棵数比间隔数多 1。</p>
+    <p class="hint">口诀：两端都种加 1，只种一端不加不减，两端不种减 1。易错：先算间隔数 = 总长 ÷ 间隔长度。</p>
+  </section>
+
+  <footer class="foot">
+    <span>图解数学 · 卡片 11 / 14</span>
+    <button class="ghost" id="reset" type="button">↺ 重置</button>
+  </footer>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  var X0 = 60, X1 = 580, ROAD_W = X1 - X0;
+  var TOTAL = 100;                 /* 小路全长 100 米 */
+  var TREE_BASE = 206;             /* 路面高度 */
+
+  var gapM = 5;                    /* 间隔：5 / 10 / 20 / 25 米 */
+  var mode = 'both';               /* both 两端都种 | one 只种一端 | none 两端不种 */
+  var state = 'idle';              /* idle | planting | done */
+  var shown = 0;
+  var plantTimer = null;
+  var autoTimers = [];
+  var autoPlaying = false;
+
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  var ticksGroup = document.getElementById('ticks');
+  var treesGroup = document.getElementById('trees');
+  var topText = document.getElementById('topText');
+  var gapText = document.getElementById('gapText');
+  var gapStat = document.getElementById('gapStat');
+  var gapNow = document.getElementById('gapNow');
+  var treeStat = document.getElementById('treeStat');
+  var treeNow = document.getElementById('treeNow');
+  var actionBtn = document.getElementById('action');
+  var autoBtn = document.getElementById('auto');
+  var resetBtn = document.getElementById('reset');
+  var lineEl = document.getElementById('line');
+  var resultEl = document.getElementById('result');
+  var formulaEl = document.getElementById('formula');
+  var calcEl = document.getElementById('calc');
+  var noteEl = document.getElementById('note');
+  var step1 = document.getElementById('step1');
+  var step2 = document.getElementById('step2');
+  var step3 = document.getElementById('step3');
+  var gapBtns = { '5': document.getElementById('gap5'), '10': document.getElementById('gap10'), '20': document.getElementById('gap20'), '25': document.getElementById('gap25') };
+  var modeBtns = { both: document.getElementById('modeBoth'), one: document.getElementById('modeOne'), none: document.getElementById('modeNone') };
+
+  var treeNodes = [];   /* 每个刻度点一个树节点 */
+  var slotIdx = [];     /* 当前方式下要种的刻度序号 */
+
+  /* SVG 元素没有 hidden IDL 属性，必须显式增删 attribute */
+  function toggle(node, visible) {
+    if (visible) {
+      node.removeAttribute('hidden');
+    } else {
+      node.setAttribute('hidden', '');
+    }
+  }
+
+  function el(tag, attrs) {
+    var node = document.createElementNS(SVG_NS, tag);
+    for (var k in attrs) {
+      if (Object.prototype.hasOwnProperty.call(attrs, k)) {
+        node.setAttribute(k, attrs[k]);
+      }
+    }
+    return node;
+  }
+
+  function gapCount() {
+    return TOTAL / gapM;
+  }
+
+  function treeCount() {
+    var n = gapCount();
+    if (mode === 'both') { return n + 1; }
+    if (mode === 'one') { return n; }
+    return n - 1;
+  }
+
+  function buildSlots() {
+    var n = gapCount();
+    var i;
+    slotIdx = [];
+    if (mode === 'both') {
+      for (i = 0; i <= n; i++) { slotIdx.push(i); }
+    } else if (mode === 'one') {
+      for (i = 0; i < n; i++) { slotIdx.push(i); }
+    } else {
+      for (i = 1; i < n; i++) { slotIdx.push(i); }
+    }
+  }
+
+  function buildRoad() {
+    var n = gapCount();
+    var step = ROAD_W / n;
+    var i, node, x, g;
+
+    ticksGroup.textContent = '';
+    treesGroup.textContent = '';
+    treeNodes = [];
+
+    for (i = 0; i <= n; i++) {
+      x = X0 + i * step;
+      node = el('line', {
+        x1: x, y1: 200, x2: x, y2: 219,
+        'class': 'road-tick' + (i === 0 || i === n ? ' major' : '')
+      });
+      ticksGroup.appendChild(node);
+
+      g = el('g', {});
+      g.appendChild(el('line', { x1: x, y1: TREE_BASE, x2: x, y2: 190, 'class': 'tree-trunk' }));
+      g.appendChild(el('circle', { cx: x, cy: 182, r: 8, 'class': 'tree-canopy' }));
+      toggle(g, false);
+      treesGroup.appendChild(g);
+      treeNodes.push(g);
+    }
+
+    topText.textContent = '全长 100 米 · 每隔 ' + gapM + ' 米种一棵';
+    gapText.textContent = '每 ' + gapM + ' 米一段，共 ' + n + ' 段（个间隔）';
+  }
+
+  function setStep(n) {
+    step1.className = 'step' + (n === 1 ? ' on' : '');
+    step2.className = 'step' + (n === 2 ? ' on' : '');
+    step3.className = 'step' + (n === 3 ? ' on' : '');
+  }
+
+  function modeName() {
+    if (mode === 'both') { return '两端都种'; }
+    if (mode === 'one') { return '只种一端'; }
+    return '两端不种';
+  }
+
+  function buildSlotsWithoutRebuild() {
+    buildSlots();
+  }
+
+  function render() {
+    var n = gapCount();
+    var total = treeCount();
+    var count = state === 'done' ? total : (state === 'planting' ? shown : 0);
+
+    gapNow.textContent = String(n);
+    gapStat.className = 'stat' + (state !== 'idle' ? ' done' : '');
+    treeNow.textContent = state === 'idle' ? '?' : String(count);
+    treeStat.className = 'stat' + (state === 'done' ? ' done' : '');
+
+    actionBtn.textContent = state === 'done' ? '↺ 再来一次' : (state === 'planting' ? '🌳 种树中…' : '🌳 种树');
+
+    gapBtns['5'].className = gapM === 5 ? 'on' : '';
+    gapBtns['10'].className = gapM === 10 ? 'on' : '';
+    gapBtns['20'].className = gapM === 20 ? 'on' : '';
+    gapBtns['25'].className = gapM === 25 ? 'on' : '';
+    modeBtns.both.className = mode === 'both' ? 'on' : '';
+    modeBtns.one.className = mode === 'one' ? 'on' : '';
+    modeBtns.none.className = mode === 'none' ? 'on' : '';
+
+    if (state === 'idle') {
+      lineEl.textContent = '100 米的小路，每隔 ' + gapM + ' 米种一棵，' + modeName()
+        + '。先数一数有多少个间隔，再算要种几棵。';
+    } else if (state === 'planting') {
+      lineEl.textContent = '正在一棵一棵地种……已经种下 ' + shown + ' 棵。';
+    } else {
+      lineEl.textContent = n + ' 个间隔，' + modeName() + '，一共 ' + total + ' 棵。';
+    }
+
+    resultEl.hidden = state !== 'done';
+    if (state === 'done') {
+      if (mode === 'both') {
+        formulaEl.textContent = '两端都种：棵数 = 间隔数 + 1';
+        calcEl.textContent = '100 ÷ ' + gapM + ' = ' + n + '（个间隔）；' + n + ' + 1 = ' + total + '（棵）';
+        noteEl.textContent = '首尾两端各种一棵，所以棵数比间隔数多 1。';
+      } else if (mode === 'one') {
+        formulaEl.textContent = '只种一端：棵数 = 间隔数';
+        calcEl.textContent = '100 ÷ ' + gapM + ' = ' + n + '（个间隔）；棵数 = ' + total + '（棵）';
+        noteEl.textContent = '一端种、另一端不种，棵数和间隔数一样多。';
+      } else {
+        formulaEl.textContent = '两端不种：棵数 = 间隔数 − 1';
+        calcEl.textContent = '100 ÷ ' + gapM + ' = ' + n + '（个间隔）；' + n + ' − 1 = ' + total + '（棵）';
+        noteEl.textContent = '两端都不种，棵数比间隔数少 1。';
+      }
+    }
+
+    setStep(state === 'idle' ? 1 : (state === 'planting' ? 2 : 3));
+  }
+
+  function hideTrees() {
+    for (var i = 0; i < treeNodes.length; i++) {
+      toggle(treeNodes[i], false);
+    }
+  }
+
+  function cancelPlant() {
+    if (plantTimer !== null) {
+      clearTimeout(plantTimer);
+      plantTimer = null;
+    }
+    if (state === 'planting') {
+      state = 'idle';
+      shown = 0;
+      hideTrees();
+    }
+  }
+
+  function stepPlant(i) {
+    if (state !== 'planting') { return; }
+    if (i >= slotIdx.length) {
+      plantTimer = setTimeout(finishPlant, 300);
+      return;
+    }
+    toggle(treeNodes[slotIdx[i]], true);
+    shown = i + 1;
+    render();
+    plantTimer = setTimeout(function () {
+      stepPlant(i + 1);
+    }, 55);
+  }
+
+  function finishPlant() {
+    plantTimer = null;
+    state = 'done';
+    render();
+    if (autoPlaying) {
+      autoTimers.push(setTimeout(function () {
+        stopAuto();
+      }, 1700));
+    }
+  }
+
+  function plant() {
+    if (state !== 'idle') { return; }
+    state = 'planting';
+    shown = 0;
+    hideTrees();
+    render();
+    stepPlant(0);
+  }
+
+  function clearAutoTimers() {
+    for (var i = 0; i < autoTimers.length; i++) {
+      clearTimeout(autoTimers[i]);
+    }
+    autoTimers = [];
+  }
+
+  function setAutoUi(playing) {
+    autoPlaying = playing;
+    autoBtn.textContent = playing ? '■ 停止播放' : '▶ 自动演示';
+    autoBtn.className = 'ghost' + (playing ? ' playing' : '');
+  }
+
+  function stopAuto() {
+    clearAutoTimers();
+    setAutoUi(false);
+  }
+
+  function resetAll() {
+    stopAuto();
+    cancelPlant();
+    gapM = 5;
+    mode = 'both';
+    state = 'idle';
+    shown = 0;
+    buildRoad();
+    buildSlotsWithoutRebuild();
+    render();
+  }
+
+  function playAuto() {
+    if (autoPlaying) {
+      stopAuto();
+      return;
+    }
+    resetAll();
+    setAutoUi(true);
+    autoTimers.push(setTimeout(plant, 450));
+  }
+
+  function setGap(next) {
+    if (gapM === next) { return; }
+    stopAuto();
+    cancelPlant();
+    gapM = next;
+    state = 'idle';
+    shown = 0;
+    buildRoad();
+    buildSlotsWithoutRebuild();
+    render();
+  }
+
+  function setMode(next) {
+    if (mode === next) { return; }
+    stopAuto();
+    cancelPlant();
+    mode = next;
+    state = 'idle';
+    shown = 0;
+    hideTrees();
+    buildSlotsWithoutRebuild();
+    render();
+  }
+
+  actionBtn.addEventListener('click', function () {
+    stopAuto();
+    if (state === 'done') {
+      resetAll();
+    } else {
+      plant();
+    }
+  });
+
+  gapBtns['5'].addEventListener('click', function () { setGap(5); });
+  gapBtns['10'].addEventListener('click', function () { setGap(10); });
+  gapBtns['20'].addEventListener('click', function () { setGap(20); });
+  gapBtns['25'].addEventListener('click', function () { setGap(25); });
+  modeBtns.both.addEventListener('click', function () { setMode('both'); });
+  modeBtns.one.addEventListener('click', function () { setMode('one'); });
+  modeBtns.none.addEventListener('click', function () { setMode('none'); });
+  resetBtn.addEventListener('click', resetAll);
+  autoBtn.addEventListener('click', playAuto);
+
+  buildRoad();
+  buildSlotsWithoutRebuild();
+  render();
+})();
+</script>
+</body>
+</html>

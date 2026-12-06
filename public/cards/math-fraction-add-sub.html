@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>异分母分数加减 · 图解数学</title>
+<style>
+  :root {
+    --bg: #f1f5f9;
+    --card: #ffffff;
+    --ink: #0f172a;
+    --muted: #64748b;
+    --line: #e2e8f0;
+    --soft: #f8fafc;
+    --chip: #e2e8f0;
+    --brand: #2563eb;
+    --brand-ink: #1d4ed8;
+    --board: #eff6ff;
+    --rest: #dbeafe;
+    --rest-line: #2563eb;
+    --alt: #fde68a;
+    --alt-line: #d97706;
+    --ok: #047857;
+    --ok-bg: #ecfdf5;
+    --ok-line: #a7f3d0;
+    --danger: #ef4444;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #020617;
+      --card: #0f172a;
+      --ink: #e2e8f0;
+      --muted: #94a3b8;
+      --line: #1e293b;
+      --soft: #111c31;
+      --chip: #1e293b;
+      --brand: #3b82f6;
+      --brand-ink: #93c5fd;
+      --board: #0b1220;
+      --rest: #1e3a8a;
+      --rest-line: #60a5fa;
+      --alt: #78350f;
+      --alt-line: #fbbf24;
+      --ok: #6ee7b7;
+      --ok-bg: #052e2b;
+      --ok-line: #065f46;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px 14px 48px;
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.65 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .card {
+    max-width: 760px;
+    margin: 0 auto;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    padding: 22px;
+    box-shadow: 0 12px 34px -20px rgba(15, 23, 42, .3);
+  }
+  .tag {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .02em;
+    color: #fff;
+    background: var(--brand);
+    padding: 3px 10px;
+    border-radius: 999px;
+  }
+  h1 { font-size: 24px; line-height: 1.3; margin: 10px 0 6px; }
+  .q { margin: 0 0 16px; color: var(--muted); font-size: 15px; }
+
+  .stage {
+    background: var(--board);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 4px;
+    overflow: hidden;
+  }
+  svg { display: block; width: 100%; height: auto; }
+  /* SVG 元素不识别 HTML 的 hidden 属性，需要显式落地为 display:none */
+  svg [hidden] { display: none; }
+
+  .bar-cell { fill: var(--card); stroke: var(--line); stroke-width: 1.5; }
+  .bar-cell.f1 { fill: var(--rest); stroke: var(--rest-line); }
+  .bar-cell.f2 { fill: var(--alt); stroke: var(--alt-line); }
+  .bar-cell.f3 { fill: var(--ok-bg); stroke: var(--ok); }
+  .bar-frame { fill: none; stroke: var(--line); stroke-width: 2; rx: 6; }
+  .coarse, .fine { transition: opacity .45s; }
+  .fine { opacity: 0; }
+  .bar.fine .coarse { opacity: 0; }
+  .bar.fine .fine { opacity: 1; }
+  .frac-label { font-size: 16px; font-weight: 700; fill: var(--ink); font-variant-numeric: tabular-nums; }
+  .frac-sub { font-size: 13px; font-weight: 600; fill: var(--muted); }
+  .tip-text { font-size: 13px; font-weight: 600; fill: var(--muted); }
+
+  .stats {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    padding: 9px 8px 5px;
+  }
+  .stat {
+    font-size: 13px;
+    color: var(--muted);
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 3px 11px;
+  }
+  .stat b { color: var(--ink); font-variant-numeric: tabular-nums; }
+  .stat.done { color: var(--ok); border-color: var(--ok-line); background: var(--ok-bg); }
+  .stat.done b { color: var(--ok); }
+
+  .stepper { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 2px; }
+  .step {
+    font-size: 12px;
+    padding: 3px 11px;
+    border-radius: 999px;
+    background: var(--chip);
+    color: var(--muted);
+    transition: background .25s, color .25s;
+  }
+  .step.on { background: var(--brand); color: #fff; }
+
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 12px 0 2px; }
+  button {
+    appearance: none;
+    border: 0;
+    border-radius: 999px;
+    background: var(--brand);
+    color: #fff;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    padding: 10px 20px;
+    cursor: pointer;
+    transition: background .2s, transform .1s;
+  }
+  button:hover { background: var(--brand-ink); }
+  button:active { transform: scale(.97); }
+  button.ghost {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--line);
+    padding: 9px 16px;
+    font-weight: 500;
+  }
+  button.ghost:hover { color: var(--ink); background: var(--soft); }
+  button.ghost.playing { color: var(--danger); border-color: var(--danger); }
+
+  .seg {
+    display: inline-flex;
+    padding: 3px;
+    gap: 3px;
+    background: var(--soft);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+  }
+  .seg button {
+    background: transparent;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 600;
+    padding: 6px 14px;
+  }
+  .seg button:hover { background: var(--chip); color: var(--ink); }
+  .seg button.on { background: var(--brand); color: #fff; }
+
+  .line {
+    min-height: 52px;
+    margin: 12px 0 0;
+    padding: 12px 14px;
+    background: var(--soft);
+    border-left: 3px solid var(--brand);
+    border-radius: 10px;
+    font-size: 15px;
+  }
+
+  .result {
+    margin-top: 14px;
+    padding: 16px 18px;
+    border-radius: 14px;
+    background: var(--ok-bg);
+    border: 1px solid var(--ok-line);
+    animation: pop .35s ease both;
+  }
+  @keyframes pop {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
+  .result-k { font-size: 12px; font-weight: 700; letter-spacing: .14em; color: var(--ok); }
+  .formula { margin: 6px 0 2px; font-size: 19px; font-weight: 700; }
+  .calc { margin: 0; color: var(--muted); font-size: 15px; font-variant-numeric: tabular-nums; }
+  .note { margin: 8px 0 0; font-size: 14px; color: var(--ok); }
+  .hint { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+
+  .foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 16px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .foot button { padding: 6px 13px; font-size: 13px; }
+
+  @media (max-width: 520px) {
+    .card { padding: 16px; border-radius: 16px; }
+    h1 { font-size: 20px; }
+    .controls { gap: 9px; }
+  }
+</style>
+</head>
+<body>
+<main class="card">
+  <header>
+    <span class="tag">五年级下 · 异分母分数加减</span>
+    <h1>异分母分数加减</h1>
+    <p class="q">1/2 + 1/3 等于多少？分母不同，每一份的大小不一样，能直接分子加分子吗？</p>
+  </header>
+
+  <section class="stage" aria-label="两条分数条通分后再加减的演示">
+    <svg id="board" viewBox="0 0 640 322" role="img" aria-label="把 1/2 和 1/3 都平均分成 6 份，再相加或相减">
+      <text class="tip-text" id="svgTip" x="330" y="30" text-anchor="middle">分母不同，每份大小不一样</text>
+
+      <text class="frac-label" id="aLabel" x="132" y="102" text-anchor="end">1/2</text>
+      <g id="barA" class="bar"></g>
+
+      <text class="frac-label" id="bLabel" x="132" y="170" text-anchor="end">1/3</text>
+      <g id="barB" class="bar"></g>
+
+      <text class="frac-sub" x="330" y="204" text-anchor="middle" id="midTip">通分后每份一样大，才能加减</text>
+
+      <text class="frac-label" id="rLabel" x="132" y="252" text-anchor="end" hidden>结果</text>
+      <g id="barR" hidden></g>
+    </svg>
+    <div class="stats" aria-live="polite">
+      <span class="stat" id="lcmStat">公分母 <b id="lcmNow">?</b></span>
+      <span class="stat" id="resStat">结果 <b id="resNow">?</b></span>
+    </div>
+  </section>
+
+  <div class="stepper" aria-hidden="true">
+    <span class="step on" id="step1">1 看分母</span>
+    <span class="step" id="step2">2 通分</span>
+    <span class="step" id="step3">3 结论</span>
+  </div>
+
+  <section class="controls">
+    <button id="action" type="button">🔄 通分再算</button>
+    <button id="auto" class="ghost" type="button">▶ 自动演示</button>
+    <span class="seg" role="group" aria-label="选择加法或减法">
+      <button id="opAdd" class="on" type="button">加法</button>
+      <button id="opSub" type="button">减法</button>
+    </span>
+  </section>
+
+  <p class="line" id="line" aria-live="polite">1/2 和 1/3 的分母不同，每份大小不同，不能直接相加。先把它们变成同样的份数试试。</p>
+
+  <section class="result" id="result" hidden>
+    <div class="result-k">结论</div>
+    <p class="formula" id="formula">异分母分数相加：先通分，再分母不变、分子相加</p>
+    <p class="calc" id="calc">1/2 + 1/3 = 3/6 + 2/6 = 5/6</p>
+    <p class="note" id="note">2 和 3 的最小公倍数是 6：都变成 6 份，每份同样大，就能一块块合起来了。</p>
+    <p class="hint">口诀：异分母，先通分；分母同，分子加减。易错：分母不能直接相加，结果要约成最简分数。</p>
+  </section>
+
+  <footer class="foot">
+    <span>图解数学 · 卡片 10 / 14</span>
+    <button class="ghost" id="reset" type="button">↺ 重置</button>
+  </footer>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  var BAR_X = 150, BAR_W = 360;
+  var A_Y = 58, B_Y = 126, R_Y = 222, BAR_H = 44, RES_H = 48;
+
+  var op = 'add';             /* add | sub */
+  var state = 'before';       /* before | splitting | done */
+  var splitTimer = null;
+  var autoTimers = [];
+  var autoPlaying = false;
+
+  var barA = document.getElementById('barA');
+  var barB = document.getElementById('barB');
+  var barR = document.getElementById('barR');
+  var aLabel = document.getElementById('aLabel');
+  var bLabel = document.getElementById('bLabel');
+  var rLabel = document.getElementById('rLabel');
+  var svgTip = document.getElementById('svgTip');
+  var midTip = document.getElementById('midTip');
+  var lcmStat = document.getElementById('lcmStat');
+  var lcmNow = document.getElementById('lcmNow');
+  var resStat = document.getElementById('resStat');
+  var resNow = document.getElementById('resNow');
+  var actionBtn = document.getElementById('action');
+  var autoBtn = document.getElementById('auto');
+  var opAdd = document.getElementById('opAdd');
+  var opSub = document.getElementById('opSub');
+  var resetBtn = document.getElementById('reset');
+  var lineEl = document.getElementById('line');
+  var resultEl = document.getElementById('result');
+  var formulaEl = document.getElementById('formula');
+  var calcEl = document.getElementById('calc');
+  var noteEl = document.getElementById('note');
+  var step1 = document.getElementById('step1');
+  var step2 = document.getElementById('step2');
+  var step3 = document.getElementById('step3');
+
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+
+  /* SVG 元素没有 hidden IDL 属性，必须显式增删 attribute */
+  function toggle(node, visible) {
+    if (visible) {
+      node.removeAttribute('hidden');
+    } else {
+      node.setAttribute('hidden', '');
+    }
+  }
+
+  function el(tag, attrs) {
+    var node = document.createElementNS(SVG_NS, tag);
+    for (var k in attrs) {
+      if (Object.prototype.hasOwnProperty.call(attrs, k)) {
+        node.setAttribute(k, attrs[k]);
+      }
+    }
+    return node;
+  }
+
+  function makeBar(group, y, h, coarseN, fineN, coarseFill, fineFill, tone) {
+    group.textContent = '';
+    var coarse = el('g', { 'class': 'coarse' });
+    var fine = el('g', { 'class': 'fine' });
+
+    var i, w;
+    w = BAR_W / coarseN;
+    for (i = 0; i < coarseN; i++) {
+      coarse.appendChild(el('rect', {
+        x: BAR_X + i * w, y: y, width: w, height: h,
+        'class': 'bar-cell' + (i < coarseFill ? ' f' + tone : '')
+      }));
+    }
+    w = BAR_W / fineN;
+    for (i = 0; i < fineN; i++) {
+      fine.appendChild(el('rect', {
+        x: BAR_X + i * w, y: y, width: w, height: h,
+        'class': 'bar-cell' + (i < fineFill ? ' f' + tone : '')
+      }));
+    }
+    group.appendChild(coarse);
+    group.appendChild(fine);
+  }
+
+  function renderResultBar() {
+    var i, w = BAR_W / 6;
+    barR.textContent = '';
+    for (i = 0; i < 6; i++) {
+      barR.appendChild(el('rect', {
+        x: BAR_X + i * w, y: R_Y, width: w, height: RES_H,
+        'class': 'bar-cell' + (i < resultNum() ? ' f3' : '')
+      }));
+    }
+    /* 外框最后画，压在格线之上 */
+    barR.appendChild(el('rect', {
+      x: BAR_X, y: R_Y, width: BAR_W, height: RES_H, rx: 5,
+      'class': 'bar-frame'
+    }));
+  }
+
+  function setStep(n) {
+    step1.className = 'step' + (n === 1 ? ' on' : '');
+    step2.className = 'step' + (n === 2 ? ' on' : '');
+    step3.className = 'step' + (n === 3 ? ' on' : '');
+  }
+
+  function resultNum() {
+    return op === 'add' ? 5 : 1;
+  }
+
+  function render() {
+    var fine = state !== 'before';
+    var done = state === 'done';
+    var sym = op === 'add' ? '+' : '−';
+
+    /* SVG 元素的 className 只读，必须用 setAttribute 切换类名 */
+    barA.setAttribute('class', 'bar' + (fine ? ' fine' : ''));
+    barB.setAttribute('class', 'bar' + (fine ? ' fine' : ''));
+
+    aLabel.textContent = fine ? '1/2 = 3/6' : '1/2';
+    bLabel.textContent = fine ? '1/3 = 2/6' : '1/3';
+
+    toggle(barR, done);
+    toggle(rLabel, done);
+    if (done) {
+      rLabel.textContent = resultNum() + '/6';
+      renderResultBar();
+    }
+
+    svgTip.textContent = fine ? '都分成 6 份，每份一样大' : '分母不同，每份大小不一样';
+    midTip.textContent = fine ? '1/2 是 3 个 1/6，1/3 是 2 个 1/6' : '通分后每份一样大，才能加减';
+
+    lcmNow.textContent = fine ? '6' : '?';
+    lcmStat.className = 'stat' + (fine ? ' done' : '');
+    resNow.textContent = done ? (resultNum() + '/6') : '?';
+    resStat.className = 'stat' + (done ? ' done' : '');
+
+    if (state === 'before') {
+      lineEl.textContent = '1/2 和 1/3 的分母不同，每份大小不同，不能直接' + (op === 'add' ? '相加' : '相减')
+        + '。先把它们变成同样的份数试试。';
+    } else if (state === 'splitting') {
+      lineEl.textContent = '正在把两条分数条都平均分成 6 份……';
+    } else if (op === 'add') {
+      lineEl.textContent = '1/2 = 3/6，1/3 = 2/6。3 个 1/6 加 2 个 1/6，一共 5 个 1/6，也就是 5/6。';
+    } else {
+      lineEl.textContent = '1/2 = 3/6，1/3 = 2/6。3 个 1/6 减去 2 个 1/6，还剩 1 个 1/6，也就是 1/6。';
+    }
+
+    actionBtn.textContent = done ? '↺ 重新来' : '🔄 通分再算';
+    opAdd.className = op === 'add' ? 'on' : '';
+    opSub.className = op === 'sub' ? 'on' : '';
+
+    resultEl.hidden = !done;
+    if (done) {
+      formulaEl.textContent = '异分母分数' + (op === 'add' ? '相加' : '相减')
+        + '：先通分，再分母不变、分子' + (op === 'add' ? '相加' : '相减');
+      calcEl.textContent = '1/2 ' + sym + ' 1/3 = 3/6 ' + sym + ' 2/6 = ' + resultNum() + '/6';
+      noteEl.textContent = op === 'add'
+        ? '2 和 3 的最小公倍数是 6：都变成 6 份，每份同样大，就能一块块合起来。'
+        : '2 和 3 的最小公倍数是 6：3 个 1/6 减去 2 个 1/6，还剩 1 个 1/6。';
+    }
+
+    setStep(state === 'before' ? 1 : (state === 'splitting' ? 2 : 3));
+  }
+
+  function finishSplit() {
+    splitTimer = null;
+    state = 'done';
+    render();
+    if (autoPlaying) {
+      autoTimers.push(setTimeout(function () {
+        stopAuto();
+      }, 1700));
+    }
+  }
+
+  function split() {
+    if (state === 'done') { return; }
+    if (state === 'splitting') { return; }
+    state = 'splitting';
+    render();
+    splitTimer = setTimeout(finishSplit, 850);
+  }
+
+  function clearAutoTimers() {
+    for (var i = 0; i < autoTimers.length; i++) {
+      clearTimeout(autoTimers[i]);
+    }
+    autoTimers = [];
+  }
+
+  function setAutoUi(playing) {
+    autoPlaying = playing;
+    autoBtn.textContent = playing ? '■ 停止播放' : '▶ 自动演示';
+    autoBtn.className = 'ghost' + (playing ? ' playing' : '');
+  }
+
+  function stopAuto() {
+    clearAutoTimers();
+    setAutoUi(false);
+  }
+
+  function resetAll() {
+    stopAuto();
+    if (splitTimer !== null) {
+      clearTimeout(splitTimer);
+      splitTimer = null;
+    }
+    state = 'before';
+    render();
+  }
+
+  function playAuto() {
+    if (autoPlaying) {
+      stopAuto();
+      return;
+    }
+    resetAll();
+    setAutoUi(true);
+    autoTimers.push(setTimeout(split, 450));
+  }
+
+  actionBtn.addEventListener('click', function () {
+    stopAuto();
+    if (state === 'done') {
+      resetAll();
+    } else {
+      split();
+    }
+  });
+
+  function setOp(next) {
+    if (op === next) { return; }
+    stopAuto();
+    op = next;
+    resetAll();
+  }
+
+  opAdd.addEventListener('click', function () { setOp('add'); });
+  opSub.addEventListener('click', function () { setOp('sub'); });
+  resetBtn.addEventListener('click', resetAll);
+  autoBtn.addEventListener('click', playAuto);
+
+  makeBar(barA, A_Y, BAR_H, 2, 6, 1, 3, 1);
+  makeBar(barB, B_Y, BAR_H, 3, 6, 1, 2, 2);
+  render();
+})();
+</script>
+</body>
+</html>

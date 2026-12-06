@@ -179,6 +179,46 @@ export const cards: HtmlCard[] = [
     tags: ['五年级', '行程问题', '自动演示'],
     category: 'learn',
   },
+  {
+    slug: 'math-fraction-add-sub',
+    name: '异分母分数加减',
+    icon: '🍰',
+    desc: '1/2 + 1/3 等于多少？把两条分数条都平均分成 6 份：3/6 + 2/6 = 5/6；还能切到减法验证「异分母先通分」。可自动演示，单文件离线可用。',
+    tags: ['五年级', '异分母分数', '自动演示'],
+    category: 'learn',
+  },
+  {
+    slug: 'math-tree-planting',
+    name: '植树问题',
+    icon: '🌳',
+    desc: '100 米小路每隔 5 米种一棵，两端都种要多少棵？切换「只种一端」「两端不种」看棵数怎么变，得出「间隔数 ± 1」；间隔长度可调。可自动演示，单文件离线可用。',
+    tags: ['五年级', '植树问题', '自动演示'],
+    category: 'learn',
+  },
+  {
+    slug: 'math-distributive-law',
+    name: '乘法分配律',
+    icon: '🧩',
+    desc: '(4 + 6) × 5 和 4 × 5 + 6 × 5 结果一样吗？把长方形沿虚线分成两块分别算面积，验证 (a + b) × c = a × c + b × c；长、宽可调。可自动演示，单文件离线可用。',
+    tags: ['四年级', '运算定律', '自动演示'],
+    category: 'learn',
+  },
+  {
+    slug: 'math-average',
+    name: '平均数',
+    icon: '📊',
+    desc: '三堆书 8、4、6 本，怎样移才能一样多？点「移多补少」看三堆慢慢变成 6 本，得出「平均数 = 总数 ÷ 份数」；三堆数量可调，支持暂停继续。可自动演示，单文件离线可用。',
+    tags: ['四年级', '平均数', '自动演示'],
+    category: 'learn',
+  },
+  {
+    slug: 'math-cuboid-volume',
+    name: '长方体体积',
+    icon: '🧊',
+    desc: '长 4、宽 3、高 2 厘米的长方体，能装多少个小正方体？分层拆开一层层数：每层 12 个、共 2 层，得出「体积 = 长 × 宽 × 高」；长、宽、高可调。可自动演示，单文件离线可用。',
+    tags: ['五年级', '长方体体积', '自动演示'],
+    category: 'learn',
+  },
 ];
 
 export const cardCount = cards.length;

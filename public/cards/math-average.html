@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>平均数 · 图解数学</title>
+<style>
+  :root {
+    --bg: #f1f5f9;
+    --card: #ffffff;
+    --ink: #0f172a;
+    --muted: #64748b;
+    --line: #e2e8f0;
+    --soft: #f8fafc;
+    --chip: #e2e8f0;
+    --brand: #2563eb;
+    --brand-ink: #1d4ed8;
+    --board: #eff6ff;
+    --rest: #dbeafe;
+    --rest-line: #2563eb;
+    --alt: #fde68a;
+    --alt-line: #d97706;
+    --ok: #047857;
+    --ok-bg: #ecfdf5;
+    --ok-line: #a7f3d0;
+    --danger: #ef4444;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #020617;
+      --card: #0f172a;
+      --ink: #e2e8f0;
+      --muted: #94a3b8;
+      --line: #1e293b;
+      --soft: #111c31;
+      --chip: #1e293b;
+      --brand: #3b82f6;
+      --brand-ink: #93c5fd;
+      --board: #0b1220;
+      --rest: #1e3a8a;
+      --rest-line: #60a5fa;
+      --alt: #78350f;
+      --alt-line: #fbbf24;
+      --ok: #6ee7b7;
+      --ok-bg: #052e2b;
+      --ok-line: #065f46;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px 14px 48px;
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.65 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .card {
+    max-width: 760px;
+    margin: 0 auto;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    padding: 22px;
+    box-shadow: 0 12px 34px -20px rgba(15, 23, 42, .3);
+  }
+  .tag {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .02em;
+    color: #fff;
+    background: var(--brand);
+    padding: 3px 10px;
+    border-radius: 999px;
+  }
+  h1 { font-size: 24px; line-height: 1.3; margin: 10px 0 6px; }
+  .q { margin: 0 0 16px; color: var(--muted); font-size: 15px; }
+
+  .stage {
+    background: var(--board);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 4px;
+    overflow: hidden;
+  }
+  svg { display: block; width: 100%; height: auto; }
+  /* SVG 元素不识别 HTML 的 hidden 属性，需要显式落地为 display:none */
+  svg [hidden] { display: none; }
+
+  .avg-bar { fill: var(--rest); stroke: var(--rest-line); stroke-width: 2; }
+  .bar-val { font-size: 14px; font-weight: 700; fill: var(--ink); font-variant-numeric: tabular-nums; }
+  .bar-name { font-size: 13px; font-weight: 600; fill: var(--muted); }
+  .base-line { stroke: var(--muted); stroke-width: 2; }
+  .avg-line { stroke: var(--ok); stroke-width: 2; stroke-dasharray: 7 6; }
+  .avg-text { font-size: 13px; font-weight: 700; fill: var(--ok); }
+
+  .stats {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    padding: 9px 8px 5px;
+  }
+  .stat {
+    font-size: 13px;
+    color: var(--muted);
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 3px 11px;
+  }
+  .stat b { color: var(--ink); font-variant-numeric: tabular-nums; }
+  .stat.done { color: var(--ok); border-color: var(--ok-line); background: var(--ok-bg); }
+  .stat.done b { color: var(--ok); }
+
+  .stepper { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 2px; }
+  .step {
+    font-size: 12px;
+    padding: 3px 11px;
+    border-radius: 999px;
+    background: var(--chip);
+    color: var(--muted);
+    transition: background .25s, color .25s;
+  }
+  .step.on { background: var(--brand); color: #fff; }
+
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 12px 0 2px; }
+  button {
+    appearance: none;
+    border: 0;
+    border-radius: 999px;
+    background: var(--brand);
+    color: #fff;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    padding: 10px 20px;
+    cursor: pointer;
+    transition: background .2s, transform .1s;
+  }
+  button:hover { background: var(--brand-ink); }
+  button:active { transform: scale(.97); }
+  button.ghost {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--line);
+    padding: 9px 16px;
+    font-weight: 500;
+  }
+  button.ghost:hover { color: var(--ink); background: var(--soft); }
+  button.ghost.playing { color: var(--danger); border-color: var(--danger); }
+
+  .adjust {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--muted);
+    padding: 7px 12px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--soft);
+  }
+  .adjust input { width: 60px; accent-color: var(--brand); margin: 0; }
+  .adjust output { font-variant-numeric: tabular-nums; color: var(--ink); font-weight: 600; min-width: 12px; }
+
+  .line {
+    min-height: 52px;
+    margin: 12px 0 0;
+    padding: 12px 14px;
+    background: var(--soft);
+    border-left: 3px solid var(--brand);
+    border-radius: 10px;
+    font-size: 15px;
+  }
+
+  .result {
+    margin-top: 14px;
+    padding: 16px 18px;
+    border-radius: 14px;
+    background: var(--ok-bg);
+    border: 1px solid var(--ok-line);
+    animation: pop .35s ease both;
+  }
+  @keyframes pop {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
+  .result-k { font-size: 12px; font-weight: 700; letter-spacing: .14em; color: var(--ok); }
+  .formula { margin: 6px 0 2px; font-size: 19px; font-weight: 700; }
+  .calc { margin: 0; color: var(--muted); font-size: 15px; font-variant-numeric: tabular-nums; }
+  .note { margin: 8px 0 0; font-size: 14px; color: var(--ok); }
+  .hint { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+
+  .foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 16px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .foot button { padding: 6px 13px; font-size: 13px; }
+
+  @media (max-width: 520px) {
+    .card { padding: 16px; border-radius: 16px; }
+    h1 { font-size: 20px; }
+    .controls { gap: 9px; }
+    .adjust input { width: 50px; }
+  }
+</style>
+</head>
+<body>
+<main class="card">
+  <header>
+    <span class="tag">四年级下 · 平均数</span>
+    <h1>平均数</h1>
+    <p class="q">三堆书分别有 8 本、4 本、6 本。怎样移动，才能让三堆一样多？</p>
+  </header>
+
+  <section class="stage" aria-label="三堆书移多补少变成平均数的演示">
+    <svg id="board" viewBox="0 0 640 320" role="img" aria-label="把多的书移给少的，三堆最后一样多，每堆就是平均数">
+      <g id="bars">
+        <rect class="avg-bar" id="bar0"></rect>
+        <rect class="avg-bar" id="bar1"></rect>
+        <rect class="avg-bar" id="bar2"></rect>
+        <text class="bar-val" id="val0" text-anchor="middle"></text>
+        <text class="bar-val" id="val1" text-anchor="middle"></text>
+        <text class="bar-val" id="val2" text-anchor="middle"></text>
+      </g>
+      <line class="base-line" x1="110" y1="264" x2="530" y2="264"></line>
+      <text class="bar-name" x="176" y="288" text-anchor="middle">甲</text>
+      <text class="bar-name" x="320" y="288" text-anchor="middle">乙</text>
+      <text class="bar-name" x="464" y="288" text-anchor="middle">丙</text>
+
+      <line class="avg-line" id="avgLine" hidden></line>
+      <text class="avg-text" id="avgText" hidden></text>
+    </svg>
+    <div class="stats" aria-live="polite">
+      <span class="stat">总数 <b id="sumNow">18</b> 本</span>
+      <span class="stat">份数 <b>3</b></span>
+      <span class="stat" id="avgStat">平均数 <b id="avgNow">?</b></span>
+    </div>
+  </section>
+
+  <div class="stepper" aria-hidden="true">
+    <span class="step on" id="step1">1 看三堆</span>
+    <span class="step" id="step2">2 移多补少</span>
+    <span class="step" id="step3">3 结论</span>
+  </div>
+
+  <section class="controls">
+    <button id="action" type="button">📊 移多补少</button>
+    <button id="auto" class="ghost" type="button">▶ 自动演示</button>
+    <label class="adjust">甲
+      <input id="aIn" type="range" min="2" max="9" step="1" value="8" aria-label="调整甲堆的本数">
+      <output id="aVal">8</output>
+    </label>
+    <label class="adjust">乙
+      <input id="bIn" type="range" min="2" max="9" step="1" value="4" aria-label="调整乙堆的本数">
+      <output id="bVal">4</output>
+    </label>
+    <label class="adjust">丙
+      <input id="cIn" type="range" min="2" max="9" step="1" value="6" aria-label="调整丙堆的本数">
+      <output id="cVal">6</output>
+    </label>
+  </section>
+
+  <p class="line" id="line" aria-live="polite">甲 8 本、乙 4 本、丙 6 本。把多的移给少的，三堆最后会各有多少本？</p>
+
+  <section class="result" id="result" hidden>
+    <div class="result-k">结论</div>
+    <p class="formula">平均数 = 总数 ÷ 份数</p>
+    <p class="calc" id="calc">(8 + 4 + 6) ÷ 3 = 18 ÷ 3 = 6（本）</p>
+    <p class="note" id="note">移多补少：甲给乙 2 本，三堆都变成 6 本。6 就是这三个数的平均数。</p>
+    <p class="hint">口诀：先求和，再除以份数。易错：份数别数错；平均数一定在最大数和最小数之间。</p>
+  </section>
+
+  <footer class="foot">
+    <span>图解数学 · 卡片 13 / 14</span>
+    <button class="ghost" id="reset" type="button">↺ 重置</button>
+  </footer>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  var BASE_Y = 264, UNIT = 22, BAR_W = 88;
+  var CENTERS = [176, 320, 464];
+  var DUR = 1100;
+
+  var vals = [8, 4, 6];          /* 三堆原始本数 */
+  var shownVals = [8, 4, 6];     /* 当前显示高度（动画中变化） */
+  var state = 'raw';             /* raw | running | paused | done */
+  var rafId = null;
+  var animFrom = [];
+  var animTo = [];
+  var animElapsed = 0;
+  var animLast = 0;
+  var autoTimers = [];
+  var autoPlaying = false;
+
+  var barEls = [document.getElementById('bar0'), document.getElementById('bar1'), document.getElementById('bar2')];
+  var valEls = [document.getElementById('val0'), document.getElementById('val1'), document.getElementById('val2')];
+  var avgLine = document.getElementById('avgLine');
+  var avgText = document.getElementById('avgText');
+  var sumNow = document.getElementById('sumNow');
+  var avgStat = document.getElementById('avgStat');
+  var avgNow = document.getElementById('avgNow');
+  var actionBtn = document.getElementById('action');
+  var autoBtn = document.getElementById('auto');
+  var resetBtn = document.getElementById('reset');
+  var aIn = document.getElementById('aIn');
+  var bIn = document.getElementById('bIn');
+  var cIn = document.getElementById('cIn');
+  var aVal = document.getElementById('aVal');
+  var bVal = document.getElementById('bVal');
+  var cVal = document.getElementById('cVal');
+  var lineEl = document.getElementById('line');
+  var resultEl = document.getElementById('result');
+  var calcEl = document.getElementById('calc');
+  var noteEl = document.getElementById('note');
+  var step1 = document.getElementById('step1');
+  var step2 = document.getElementById('step2');
+  var step3 = document.getElementById('step3');
+
+  function f(v) {
+    return Math.round(v * 10) / 10;
+  }
+
+  /* SVG 元素没有 hidden IDL 属性，必须显式增删 attribute */
+  function toggle(node, visible) {
+    if (visible) {
+      node.removeAttribute('hidden');
+    } else {
+      node.setAttribute('hidden', '');
+    }
+  }
+
+  function easeInOut(p) {
+    return p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+  }
+
+  function total() {
+    return vals[0] + vals[1] + vals[2];
+  }
+
+  function average() {
+    return total() / 3;
+  }
+
+  function setStep(n) {
+    step1.className = 'step' + (n === 1 ? ' on' : '');
+    step2.className = 'step' + (n === 2 ? ' on' : '');
+    step3.className = 'step' + (n === 3 ? ' on' : '');
+  }
+
+  function drawBars() {
+    var i, h, top;
+    for (i = 0; i < 3; i++) {
+      h = shownVals[i] * UNIT;
+      top = BASE_Y - h;
+      barEls[i].setAttribute('x', CENTERS[i] - BAR_W / 2);
+      barEls[i].setAttribute('y', top);
+      barEls[i].setAttribute('width', BAR_W);
+      barEls[i].setAttribute('height', h);
+      valEls[i].setAttribute('x', CENTERS[i]);
+      valEls[i].setAttribute('y', top - 9);
+      valEls[i].textContent = String(f(shownVals[i]));
+    }
+  }
+
+  function drawAvgLine() {
+    var avg = average();
+    var y = BASE_Y - avg * UNIT;
+    avgLine.setAttribute('x1', 112);
+    avgLine.setAttribute('x2', 528);
+    avgLine.setAttribute('y1', y);
+    avgLine.setAttribute('y2', y);
+    avgText.setAttribute('x', 536);
+    avgText.setAttribute('y', y - 8);
+    avgText.textContent = '平均数 ' + f(avg);
+  }
+
+  function render() {
+    var done = state === 'done';
+    var avg = average();
+
+    sumNow.textContent = String(total());
+    aIn.value = String(vals[0]);
+    bIn.value = String(vals[1]);
+    cIn.value = String(vals[2]);
+    aVal.textContent = String(vals[0]);
+    bVal.textContent = String(vals[1]);
+    cVal.textContent = String(vals[2]);
+
+    avgNow.textContent = done ? String(f(avg)) : '?';
+    avgStat.className = 'stat' + (done ? ' done' : '');
+
+    toggle(avgLine, done);
+    toggle(avgText, done);
+    if (done) {
+      drawAvgLine();
+    }
+
+    if (state === 'raw') {
+      actionBtn.textContent = '📊 移多补少';
+    } else if (state === 'running') {
+      actionBtn.textContent = '⏸ 暂停';
+    } else if (state === 'paused') {
+      actionBtn.textContent = '▶ 继续走';
+    } else {
+      actionBtn.textContent = '↺ 再来一次';
+    }
+
+    if (state === 'raw') {
+      lineEl.textContent = '甲 ' + vals[0] + ' 本、乙 ' + vals[1] + ' 本、丙 ' + vals[2]
+        + ' 本。把多的移给少的，三堆最后会各有多少本？';
+    } else if (state === 'running') {
+      lineEl.textContent = '正在把多的书一点点补给少的堆……';
+    } else if (state === 'paused') {
+      lineEl.textContent = '已暂停，停在当前位置。点「▶ 继续走」接着移。';
+    } else {
+      lineEl.textContent = '三堆都变成 ' + f(avg) + ' 本。总数 ' + total() + ' 本，平均分成 3 份，每份 '
+        + f(avg) + ' 本，这就是平均数。';
+    }
+
+    resultEl.hidden = !done;
+    if (done) {
+      calcEl.textContent = '(' + vals[0] + ' + ' + vals[1] + ' + ' + vals[2] + ') ÷ 3 = ' + total()
+        + ' ÷ 3 = ' + f(avg) + '（本）';
+      noteEl.textContent = '移多补少：把多的部分补给少的，三堆最后一样多，每堆 ' + f(avg) + ' 本，就是平均数。';
+    }
+
+    setStep(state === 'raw' ? 1 : (state === 'done' ? 3 : 2));
+  }
+
+  function tick(t) {
+    if (state !== 'running') { return; }
+    if (animLast === 0) { animLast = t; }
+    animElapsed += t - animLast;
+    animLast = t;
+    var p = Math.min(animElapsed / DUR, 1);
+    var e = easeInOut(p);
+    var i;
+    for (i = 0; i < 3; i++) {
+      shownVals[i] = animFrom[i] + (animTo[i] - animFrom[i]) * e;
+    }
+    drawBars();
+    if (p < 1) {
+      rafId = requestAnimationFrame(tick);
+    } else {
+      rafId = null;
+      shownVals = [average(), average(), average()];
+      drawBars();
+      state = 'done';
+      render();
+      if (autoPlaying) {
+        autoTimers.push(setTimeout(function () {
+          stopAuto();
+        }, 1600));
+      }
+    }
+  }
+
+  function start() {
+    if (state !== 'raw') { return; }
+    state = 'running';
+    animFrom = [shownVals[0], shownVals[1], shownVals[2]];
+    animTo = [average(), average(), average()];
+    animElapsed = 0;
+    animLast = 0;
+    render();
+    rafId = requestAnimationFrame(tick);
+  }
+
+  function pause() {
+    if (state !== 'running') { return; }
+    if (rafId !== null) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+    animLast = 0;
+    state = 'paused';
+    render();
+  }
+
+  function resume() {
+    if (state !== 'paused') { return; }
+    state = 'running';
+    render();
+    rafId = requestAnimationFrame(tick);
+  }
+
+  function cancelRun() {
+    if (rafId !== null) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+    animLast = 0;
+    if (state === 'running' || state === 'paused') {
+      state = 'raw';
+      shownVals = [vals[0], vals[1], vals[2]];
+      drawBars();
+    }
+  }
+
+  function drawRaw() {
+    shownVals = [vals[0], vals[1], vals[2]];
+    drawBars();
+  }
+
+  function clearAutoTimers() {
+    for (var i = 0; i < autoTimers.length; i++) {
+      clearTimeout(autoTimers[i]);
+    }
+    autoTimers = [];
+  }
+
+  function setAutoUi(playing) {
+    autoPlaying = playing;
+    autoBtn.textContent = playing ? '■ 停止播放' : '▶ 自动演示';
+    autoBtn.className = 'ghost' + (playing ? ' playing' : '');
+  }
+
+  function stopAuto() {
+    clearAutoTimers();
+    setAutoUi(false);
+  }
+
+  function resetAll() {
+    stopAuto();
+    cancelRun();
+    vals = [8, 4, 6];
+    state = 'raw';
+    drawRaw();
+    render();
+  }
+
+  function playAuto() {
+    if (autoPlaying) {
+      stopAuto();
+      if (state === 'running') { pause(); }
+      return;
+    }
+    resetAll();
+    setAutoUi(true);
+    autoTimers.push(setTimeout(start, 450));
+  }
+
+  actionBtn.addEventListener('click', function () {
+    stopAuto();
+    if (state === 'raw') {
+      start();
+    } else if (state === 'running') {
+      pause();
+    } else if (state === 'paused') {
+      resume();
+    } else {
+      cancelRun();
+      state = 'raw';
+      drawRaw();
+      render();
+    }
+  });
+
+  function onAdjust() {
+    stopAuto();
+    cancelRun();
+    state = 'raw';
+    vals = [Number(aIn.value), Number(bIn.value), Number(cIn.value)];
+    drawRaw();
+    render();
+  }
+
+  aIn.addEventListener('input', onAdjust);
+  bIn.addEventListener('input', onAdjust);
+  cIn.addEventListener('input', onAdjust);
+  resetBtn.addEventListener('click', resetAll);
+  autoBtn.addEventListener('click', playAuto);
+
+  drawRaw();
+  render();
+})();
+</script>
+</body>
+</html>
