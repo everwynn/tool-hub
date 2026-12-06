@@ -281,7 +281,7 @@
   </section>
 
   <footer class="foot">
-    <span>图解数学 · 卡片 14 / 14</span>
+    <span>图解数学 · 卡片 14 / 19</span>
     <button class="ghost" id="reset" type="button">↺ 重置</button>
   </footer>
 </main>
@@ -608,6 +608,8 @@
   function playAuto() {
     if (autoPlaying) {
       stopAuto();
+      cancelCount();
+      render();
       return;
     }
     resetAll();

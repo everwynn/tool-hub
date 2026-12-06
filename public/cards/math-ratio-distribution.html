@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>按比例分配 · 图解数学</title>
+<style>
+  :root {
+    --bg: #f1f5f9;
+    --card: #ffffff;
+    --ink: #0f172a;
+    --muted: #64748b;
+    --line: #e2e8f0;
+    --soft: #f8fafc;
+    --chip: #e2e8f0;
+    --brand: #2563eb;
+    --brand-ink: #1d4ed8;
+    --board: #eff6ff;
+    --rest: #dbeafe;
+    --rest-line: #2563eb;
+    --alt: #fde68a;
+    --alt-line: #d97706;
+    --ok: #047857;
+    --ok-bg: #ecfdf5;
+    --ok-line: #a7f3d0;
+    --danger: #ef4444;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #020617;
+      --card: #0f172a;
+      --ink: #e2e8f0;
+      --muted: #94a3b8;
+      --line: #1e293b;
+      --soft: #111c31;
+      --chip: #1e293b;
+      --brand: #3b82f6;
+      --brand-ink: #93c5fd;
+      --board: #0b1220;
+      --rest: #1e3a8a;
+      --rest-line: #60a5fa;
+      --alt: #78350f;
+      --alt-line: #fbbf24;
+      --ok: #6ee7b7;
+      --ok-bg: #052e2b;
+      --ok-line: #065f46;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px 14px 48px;
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.65 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .card {
+    max-width: 760px;
+    margin: 0 auto;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    padding: 22px;
+    box-shadow: 0 12px 34px -20px rgba(15, 23, 42, .3);
+  }
+  .tag {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .02em;
+    color: #fff;
+    background: var(--brand);
+    padding: 3px 10px;
+    border-radius: 999px;
+  }
+  h1 { font-size: 24px; line-height: 1.3; margin: 10px 0 6px; }
+  .q { margin: 0 0 16px; color: var(--muted); font-size: 15px; }
+
+  .stage {
+    background: var(--board);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 4px;
+    overflow: hidden;
+  }
+  svg { display: block; width: 100%; height: auto; }
+  /* SVG 元素不识别 HTML 的 hidden 属性，需要显式落地为 display:none */
+  svg [hidden] { display: none; }
+
+  .base-bar { fill: var(--rest); stroke: var(--rest-line); stroke-width: 2; }
+  .divider { stroke: var(--rest-line); stroke-width: 2; }
+  .seg-text { font-size: 15px; font-weight: 600; fill: var(--muted); }
+  .seg-text.on { fill: #fff; }
+  .count-text { font-size: 13px; font-weight: 600; fill: var(--muted); }
+  .who-text { font-size: 14px; font-weight: 700; }
+  .who-text.ge { fill: var(--brand-ink); }
+  .who-text.di { fill: var(--alt-line); }
+  .amount-text { font-size: 15px; font-weight: 700; }
+  .amount-text.ge { fill: var(--brand-ink); }
+  .amount-text.di { fill: var(--alt-line); }
+
+  .stats {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    padding: 9px 8px 5px;
+  }
+  .stat {
+    font-size: 13px;
+    color: var(--muted);
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 3px 11px;
+  }
+  .stat b { color: var(--ink); font-variant-numeric: tabular-nums; }
+  .stat.done { color: var(--ok); border-color: var(--ok-line); background: var(--ok-bg); }
+  .stat.done b { color: var(--ok); }
+
+  .stepper { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 2px; }
+  .step {
+    font-size: 12px;
+    padding: 3px 11px;
+    border-radius: 999px;
+    background: var(--chip);
+    color: var(--muted);
+    transition: background .25s, color .25s;
+  }
+  .step.on { background: var(--brand); color: #fff; }
+
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 12px 0 2px; }
+  button {
+    appearance: none;
+    border: 0;
+    border-radius: 999px;
+    background: var(--brand);
+    color: #fff;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    padding: 10px 20px;
+    cursor: pointer;
+    transition: background .2s, transform .1s;
+  }
+  button:hover { background: var(--brand-ink); }
+  button:active { transform: scale(.97); }
+  button.ghost {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--line);
+    padding: 9px 16px;
+    font-weight: 500;
+  }
+  button.ghost:hover { color: var(--ink); background: var(--soft); }
+  button.ghost.playing { color: var(--danger); border-color: var(--danger); }
+
+  .adjust {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--muted);
+    padding: 7px 12px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--soft);
+  }
+  .adjust input { width: 70px; accent-color: var(--brand); margin: 0; }
+  .adjust output { font-variant-numeric: tabular-nums; color: var(--ink); font-weight: 600; min-width: 22px; }
+
+  .line {
+    min-height: 52px;
+    margin: 12px 0 0;
+    padding: 12px 14px;
+    background: var(--soft);
+    border-left: 3px solid var(--brand);
+    border-radius: 10px;
+    font-size: 15px;
+  }
+
+  .result {
+    margin-top: 14px;
+    padding: 16px 18px;
+    border-radius: 14px;
+    background: var(--ok-bg);
+    border: 1px solid var(--ok-line);
+    animation: pop .35s ease both;
+  }
+  @keyframes pop {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
+  .result-k { font-size: 12px; font-weight: 700; letter-spacing: .14em; color: var(--ok); }
+  .formula { margin: 6px 0 2px; font-size: 19px; font-weight: 700; }
+  .calc { margin: 0; color: var(--muted); font-size: 15px; font-variant-numeric: tabular-nums; }
+  .note { margin: 8px 0 0; font-size: 14px; color: var(--ok); }
+  .hint { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+
+  .foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 16px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .foot button { padding: 6px 13px; font-size: 13px; }
+
+  @media (max-width: 520px) {
+    .card { padding: 16px; border-radius: 16px; }
+    h1 { font-size: 20px; }
+    .controls { gap: 9px; }
+    .adjust input { width: 60px; }
+  }
+</style>
+</head>
+<body>
+<main class="card">
+  <header>
+    <span class="tag">六年级上 · 按比例分配</span>
+    <h1>按比例分配</h1>
+    <p class="q">60 颗糖按 2 : 3 分给哥哥和弟弟，两人各分到多少颗？</p>
+  </header>
+
+  <section class="stage" aria-label="糖果条先均分份数，再按 2 比 3 分给两人的演示">
+    <svg id="board" viewBox="0 0 640 300" role="img" aria-label="60 颗糖按 2 比 3 分配，哥哥 2 份弟弟 3 份">
+      <text class="count-text" id="countText" x="320" y="26" text-anchor="middle"></text>
+      <text class="who-text ge" id="geLabel" x="164" y="80" text-anchor="middle">👦 哥哥 2 份</text>
+      <text class="who-text di" id="diLabel" x="424" y="80" text-anchor="middle">👶 弟弟 3 份</text>
+
+      <rect class="base-bar" x="60" y="100" width="520" height="96" rx="10"></rect>
+      <g id="segs"></g>
+      <g id="dividers"></g>
+      <g id="amounts"></g>
+    </svg>
+    <div class="stats" aria-live="polite">
+      <span class="stat">总数 <b id="totalNow">60</b> 颗</span>
+      <span class="stat">总份数 <b id="partsNow">2 + 3 = 5</b> 份</span>
+      <span class="stat" id="perStat">每份 <b id="perNow">?</b> 颗</span>
+    </div>
+  </section>
+
+  <div class="stepper" aria-hidden="true">
+    <span class="step on" id="step1">1 看总数</span>
+    <span class="step" id="step2">2 均分份数</span>
+    <span class="step" id="step3">3 按份数分人</span>
+  </div>
+
+  <section class="controls">
+    <button id="action" type="button">✂️ 均分 5 份</button>
+    <button id="auto" class="ghost" type="button">▶ 自动演示</button>
+    <label class="adjust">总数
+      <input id="tIn" type="range" min="40" max="100" step="20" value="60" aria-label="调整糖果总数">
+      <output id="tVal">60</output>
+    </label>
+  </section>
+
+  <p class="line" id="line" aria-live="polite">60 颗糖按 2 : 3 分给哥哥和弟弟。先算一共几份，再算每份多少颗。</p>
+
+  <section class="result" id="result" hidden>
+    <div class="result-k">结论</div>
+    <p class="formula">按比分配：先求总份数，再求每份数</p>
+    <p class="calc" id="calc">60 ÷ (2 + 3) = 12（颗）；哥哥 12 × 2 = 24，弟弟 12 × 3 = 36</p>
+    <p class="note" id="note">总份数 2 + 3 = 5 份，每份 60 ÷ 5 = 12 颗；哥哥拿 2 份 24 颗，弟弟拿 3 份 36 颗，合起来正好 60 颗。</p>
+    <p class="hint">口诀：先求总份数，再求一份数，各拿几份就乘几。易错：份数不是人数；分完要检验两人加起来等于总数。</p>
+  </section>
+
+  <footer class="foot">
+    <span>图解数学 · 卡片 18 / 19</span>
+    <button class="ghost" id="reset" type="button">↺ 重置</button>
+  </footer>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  var BAR_X = 60;
+  var BAR_Y = 100;
+  var BAR_W = 520;
+  var BAR_H = 96;
+  var GE_PARTS = 2;            /* 哥哥 2 份 */
+  var DI_PARTS = 3;            /* 弟弟 3 份 */
+  var PARTS = GE_PARTS + DI_PARTS;
+
+  var total = 60;              /* 总数 40~100，步长 20 */
+  var state = 'idle';          /* idle | splitting | split | sharing | done */
+  var divShown = 0;            /* 已出现分隔线数 */
+  var segShown = 0;            /* 已点亮份数 */
+  var stepTimer = null;
+  var autoTimers = [];
+  var autoPlaying = false;
+
+  var segW = BAR_W / PARTS;
+
+  var countText = document.getElementById('countText');
+  var segsGroup = document.getElementById('segs');
+  var divGroup = document.getElementById('dividers');
+  var amountsGroup = document.getElementById('amounts');
+  var totalNow = document.getElementById('totalNow');
+  var partsNow = document.getElementById('partsNow');
+  var perNow = document.getElementById('perNow');
+  var perStat = document.getElementById('perStat');
+  var step1 = document.getElementById('step1');
+  var step2 = document.getElementById('step2');
+  var step3 = document.getElementById('step3');
+  var actionBtn = document.getElementById('action');
+  var autoBtn = document.getElementById('auto');
+  var resetBtn = document.getElementById('reset');
+  var lineEl = document.getElementById('line');
+  var resultEl = document.getElementById('result');
+  var calcEl = document.getElementById('calc');
+  var noteEl = document.getElementById('note');
+  var tIn = document.getElementById('tIn');
+  var tVal = document.getElementById('tVal');
+
+  var segNodes = [];           /* 每份的填充块与文字 */
+  var divNodes = [];           /* 分隔线 */
+  var amtNodes = [];           /* 下方颗数文字 */
+
+  function el(tagName, attrs) {
+    var node = document.createElementNS(SVG_NS, tagName);
+    for (var key in attrs) {
+      if (Object.prototype.hasOwnProperty.call(attrs, key)) {
+        node.setAttribute(key, attrs[key]);
+      }
+    }
+    return node;
+  }
+
+  function toggle(node, visible) {
+    if (visible) {
+      node.removeAttribute('hidden');
+    } else {
+      node.setAttribute('hidden', '');
+    }
+  }
+
+  function perPart() {
+    return total / PARTS;
+  }
+
+  function geAmount() {
+    return perPart() * GE_PARTS;
+  }
+
+  function diAmount() {
+    return perPart() * DI_PARTS;
+  }
+
+  /* 画 5 份填充块、4 条分隔线、5 个份数文字、2 个合计文字 */
+  function buildShape() {
+    var i, x;
+
+    segsGroup.textContent = '';
+    divGroup.textContent = '';
+    amountsGroup.textContent = '';
+    segNodes = [];
+    divNodes = [];
+    amtNodes = [];
+
+    for (i = 0; i < PARTS; i++) {
+      x = BAR_X + i * segW;
+      var rect = el('rect', {
+        x: x, y: BAR_Y, width: segW, height: BAR_H,
+        fill: i < GE_PARTS ? 'var(--brand)' : 'var(--alt-line)',
+        'class': 'seg-fill'
+      });
+      var text = el('text', {
+        x: x + segW / 2, y: BAR_Y + BAR_H / 2 + 5,
+        'text-anchor': 'middle', 'class': 'seg-text'
+      });
+      text.textContent = perPart() + ' 颗';
+      segsGroup.appendChild(rect);
+      segsGroup.appendChild(text);
+      segNodes.push({ rect: rect, text: text });
+
+      /* 下方合计：只在每人最后一格下画 */
+      if (i === GE_PARTS - 1) {
+        var geAmt = el('text', {
+          x: BAR_X + segW * GE_PARTS / 2, y: BAR_Y + BAR_H + 42,
+          'text-anchor': 'middle', 'class': 'amount-text ge'
+        });
+        geAmt.textContent = '哥哥 = ' + geAmount() + ' 颗';
+        amountsGroup.appendChild(geAmt);
+        amtNodes.push(geAmt);
+      }
+      if (i === PARTS - 1) {
+        var diAmt = el('text', {
+          x: BAR_X + segW * (GE_PARTS + PARTS) / 2, y: BAR_Y + BAR_H + 42,
+          'text-anchor': 'middle', 'class': 'amount-text di'
+        });
+        diAmt.textContent = '弟弟 = ' + diAmount() + ' 颗';
+        amountsGroup.appendChild(diAmt);
+        amtNodes.push(diAmt);
+      }
+    }
+
+    for (i = 1; i < PARTS; i++) {
+      x = BAR_X + i * segW;
+      var line = el('line', {
+        x1: x, y1: BAR_Y, x2: x, y2: BAR_Y + BAR_H, 'class': 'divider'
+      });
+      divGroup.appendChild(line);
+      divNodes.push(line);
+    }
+
+    hideAll();
+  }
+
+  function hideAll() {
+    var i;
+    for (i = 0; i < segNodes.length; i++) {
+      toggle(segNodes[i].rect, false);
+      toggle(segNodes[i].text, false);
+    }
+    for (i = 0; i < divNodes.length; i++) {
+      toggle(divNodes[i], false);
+    }
+    for (i = 0; i < amtNodes.length; i++) {
+      toggle(amtNodes[i], false);
+    }
+  }
+
+  function setStep(n) {
+    step1.className = 'step' + (n === 1 ? ' on' : '');
+    step2.className = 'step' + (n === 2 ? ' on' : '');
+    step3.className = 'step' + (n === 3 ? ' on' : '');
+  }
+
+  function render() {
+    var done = state === 'done';
+    var splitDone = state === 'split' || state === 'sharing' || done;
+
+    totalNow.textContent = String(total);
+    partsNow.textContent = GE_PARTS + ' + ' + DI_PARTS + ' = ' + PARTS;
+    perNow.textContent = splitDone ? String(perPart()) : '?';
+    perStat.className = 'stat' + (splitDone ? ' done' : '');
+
+    tIn.value = String(total);
+    tVal.textContent = String(total);
+
+    if (state === 'idle') {
+      countText.textContent = '共 ' + total + ' 颗糖 · 按 ' + GE_PARTS + ' : ' + DI_PARTS + ' 分';
+      lineEl.textContent = total + ' 颗糖按 ' + GE_PARTS + ' : ' + DI_PARTS
+        + ' 分给哥哥和弟弟。先算一共几份，再算每份多少颗。';
+      actionBtn.textContent = '✂️ 均分 ' + PARTS + ' 份';
+    } else if (state === 'splitting') {
+      countText.textContent = '正在均分成 ' + PARTS + ' 份…';
+      lineEl.textContent = '把 ' + total + ' 颗糖平均分成 ' + PARTS + ' 份……';
+      actionBtn.textContent = '✂️ 均分着…';
+    } else if (state === 'split') {
+      countText.textContent = '均分完成：每份 ' + perPart() + ' 颗';
+      lineEl.textContent = total + ' ÷ ' + PARTS + ' = ' + perPart() + '，每份 ' + perPart()
+        + ' 颗。接下来按份数分给两个人。';
+      actionBtn.textContent = '🤝 分给兄弟俩';
+    } else if (state === 'sharing') {
+      countText.textContent = '正在按份数分人…';
+      lineEl.textContent = '哥哥拿 ' + GE_PARTS + ' 份，弟弟拿 ' + DI_PARTS + ' 份……';
+      actionBtn.textContent = '🤝 分着…';
+    } else {
+      countText.textContent = '哥哥 ' + geAmount() + ' 颗，弟弟 ' + diAmount() + ' 颗';
+      lineEl.textContent = '哥哥 2 份共 ' + geAmount() + ' 颗，弟弟 3 份共 ' + diAmount()
+        + ' 颗，合起来 ' + total + ' 颗，正好分完。';
+      actionBtn.textContent = '↺ 再来一次';
+    }
+
+    resultEl.hidden = !done;
+    if (done) {
+      calcEl.textContent = total + ' ÷ (' + GE_PARTS + ' + ' + DI_PARTS + ') = ' + perPart()
+        + '（颗）；哥哥 ' + perPart() + ' × ' + GE_PARTS + ' = ' + geAmount()
+        + '，弟弟 ' + perPart() + ' × ' + DI_PARTS + ' = ' + diAmount();
+      noteEl.textContent = '总份数 ' + GE_PARTS + ' + ' + DI_PARTS + ' = ' + PARTS + ' 份，每份 '
+        + total + ' ÷ ' + PARTS + ' = ' + perPart() + ' 颗；哥哥拿 ' + GE_PARTS + ' 份 '
+        + geAmount() + ' 颗，弟弟拿 ' + DI_PARTS + ' 份 ' + diAmount() + ' 颗，合起来正好 ' + total + ' 颗。';
+    }
+
+    /* 步骤：1 看总数；2 均分（含均分中）；3 按份数分人（含完成） */
+    setStep(state === 'idle' ? 1 : ((state === 'splitting' || state === 'split') ? 2 : 3));
+  }
+
+  /* 均分：分隔线逐条出现 */
+  function stepSplit(i) {
+    if (state !== 'splitting') { return; }
+    if (i >= divNodes.length) {
+      /* 分隔线画完，显示每份颗数 */
+      for (var j = 0; j < segNodes.length; j++) {
+        toggle(segNodes[j].text, true);
+      }
+      stepTimer = setTimeout(finishSplit, 350);
+      return;
+    }
+    toggle(divNodes[i], true);
+    divShown = i + 1;
+    stepTimer = setTimeout(function () {
+      stepSplit(i + 1);
+    }, 280);
+  }
+
+  function finishSplit() {
+    stepTimer = null;
+    state = 'split';
+    render();
+    if (autoPlaying) {
+      autoTimers.push(setTimeout(startShare, 800));
+    }
+  }
+
+  function startSplit() {
+    if (state !== 'idle') { return; }
+    state = 'splitting';
+    divShown = 0;
+    render();
+    stepSplit(0);
+  }
+
+  /* 分人：每份依次点亮 */
+  function stepShare(i) {
+    if (state !== 'sharing') { return; }
+    if (i >= segNodes.length) {
+      stepTimer = setTimeout(finishShare, 350);
+      return;
+    }
+    toggle(segNodes[i].rect, true);
+    segNodes[i].text.setAttribute('class', 'seg-text on');
+    toggle(segNodes[i].text, true);
+    segShown = i + 1;
+    stepTimer = setTimeout(function () {
+      stepShare(i + 1);
+    }, 340);
+  }
+
+  function finishShare() {
+    stepTimer = null;
+    state = 'done';
+    for (var i = 0; i < amtNodes.length; i++) {
+      toggle(amtNodes[i], true);
+    }
+    render();
+    if (autoPlaying) {
+      autoTimers.push(setTimeout(function () {
+        stopAuto();
+      }, 1700));
+    }
+  }
+
+  function startShare() {
+    if (state !== 'split') { return; }
+    state = 'sharing';
+    segShown = 0;
+    render();
+    stepShare(0);
+  }
+
+  function cancelSteps() {
+    if (stepTimer !== null) {
+      clearTimeout(stepTimer);
+      stepTimer = null;
+    }
+  }
+
+  function clearAutoTimers() {
+    for (var i = 0; i < autoTimers.length; i++) {
+      clearTimeout(autoTimers[i]);
+    }
+    autoTimers = [];
+  }
+
+  function setAutoUi(playing) {
+    autoPlaying = playing;
+    autoBtn.textContent = playing ? '■ 停止播放' : '▶ 自动演示';
+    autoBtn.className = 'ghost' + (playing ? ' playing' : '');
+  }
+
+  function stopAuto() {
+    clearAutoTimers();
+    setAutoUi(false);
+  }
+
+  function resetAll() {
+    stopAuto();
+    cancelSteps();
+    total = 60;
+    state = 'idle';
+    divShown = 0;
+    segShown = 0;
+    buildShape();
+    render();
+  }
+
+  /* 中断后把画面回滚到阶段起点：均分中断回 idle，分人中断回 split */
+  function rollbackStage() {
+    var i;
+    if (state === 'splitting') {
+      for (i = 0; i < divNodes.length; i++) {
+        toggle(divNodes[i], false);
+      }
+      for (i = 0; i < segNodes.length; i++) {
+        toggle(segNodes[i].text, false);
+      }
+      state = 'idle';
+    } else if (state === 'sharing') {
+      for (i = 0; i < segNodes.length; i++) {
+        toggle(segNodes[i].rect, false);
+        segNodes[i].text.setAttribute('class', 'seg-text');
+      }
+      state = 'split';
+    }
+    divShown = 0;
+    segShown = 0;
+  }
+
+  function playAuto() {
+    if (autoPlaying) {
+      stopAuto();
+      cancelSteps();
+      rollbackStage();
+      render();
+      return;
+    }
+    stopAuto();
+    cancelSteps();
+    state = 'idle';
+    divShown = 0;
+    segShown = 0;
+    buildShape();
+    setAutoUi(true);
+    autoTimers.push(setTimeout(startSplit, 400));
+  }
+
+  actionBtn.addEventListener('click', function () {
+    stopAuto();
+    if (state === 'idle') {
+      startSplit();
+    } else if (state === 'split') {
+      startShare();
+    } else if (state === 'done') {
+      resetAll();
+    }
+  });
+
+  function onAdjust() {
+    stopAuto();
+    cancelSteps();
+    total = Number(tIn.value);
+    state = 'idle';
+    divShown = 0;
+    segShown = 0;
+    buildShape();
+    render();
+  }
+
+  tIn.addEventListener('input', onAdjust);
+  resetBtn.addEventListener('click', resetAll);
+  autoBtn.addEventListener('click', playAuto);
+
+  buildShape();
+  render();
+})();
+</script>
+</body>
+</html>

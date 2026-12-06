@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>百分数·折扣 · 图解数学</title>
+<style>
+  :root {
+    --bg: #f1f5f9;
+    --card: #ffffff;
+    --ink: #0f172a;
+    --muted: #64748b;
+    --line: #e2e8f0;
+    --soft: #f8fafc;
+    --chip: #e2e8f0;
+    --brand: #2563eb;
+    --brand-ink: #1d4ed8;
+    --board: #eff6ff;
+    --rest: #dbeafe;
+    --rest-line: #2563eb;
+    --alt: #fde68a;
+    --alt-line: #d97706;
+    --ok: #047857;
+    --ok-bg: #ecfdf5;
+    --ok-line: #a7f3d0;
+    --danger: #ef4444;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #020617;
+      --card: #0f172a;
+      --ink: #e2e8f0;
+      --muted: #94a3b8;
+      --line: #1e293b;
+      --soft: #111c31;
+      --chip: #1e293b;
+      --brand: #3b82f6;
+      --brand-ink: #93c5fd;
+      --board: #0b1220;
+      --rest: #1e3a8a;
+      --rest-line: #60a5fa;
+      --alt: #78350f;
+      --alt-line: #fbbf24;
+      --ok: #6ee7b7;
+      --ok-bg: #052e2b;
+      --ok-line: #065f46;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px 14px 48px;
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.65 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .card {
+    max-width: 760px;
+    margin: 0 auto;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    padding: 22px;
+    box-shadow: 0 12px 34px -20px rgba(15, 23, 42, .3);
+  }
+  .tag {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .02em;
+    color: #fff;
+    background: var(--brand);
+    padding: 3px 10px;
+    border-radius: 999px;
+  }
+  h1 { font-size: 24px; line-height: 1.3; margin: 10px 0 6px; }
+  .q { margin: 0 0 16px; color: var(--muted); font-size: 15px; }
+
+  .stage {
+    background: var(--board);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 4px;
+    overflow: hidden;
+  }
+  svg { display: block; width: 100%; height: auto; }
+  /* SVG 元素不识别 HTML 的 hidden 属性，需要显式落地为 display:none */
+  svg [hidden] { display: none; }
+
+  .base-bar { fill: var(--rest); stroke: var(--rest-line); stroke-width: 2; }
+  .pay-bar { fill: var(--brand); stroke: var(--brand-ink); stroke-width: 2; }
+  .count-text { font-size: 13px; font-weight: 600; fill: var(--muted); }
+  .badge-text { font-size: 14px; font-weight: 700; fill: var(--brand-ink); }
+  .bar-text { font-size: 16px; font-weight: 700; fill: #fff; }
+  .save-text { font-size: 15px; font-weight: 700; fill: var(--alt-line); }
+  .orig-text { font-size: 13px; font-weight: 600; fill: var(--muted); }
+  .tick-line { stroke: var(--muted); stroke-width: 1.5; }
+  .tick-text { font-size: 11px; font-weight: 600; fill: var(--muted); }
+
+  .stats {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    padding: 9px 8px 5px;
+  }
+  .stat {
+    font-size: 13px;
+    color: var(--muted);
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 3px 11px;
+  }
+  .stat b { color: var(--ink); font-variant-numeric: tabular-nums; }
+  .stat.done { color: var(--ok); border-color: var(--ok-line); background: var(--ok-bg); }
+  .stat.done b { color: var(--ok); }
+
+  .stepper { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 2px; }
+  .step {
+    font-size: 12px;
+    padding: 3px 11px;
+    border-radius: 999px;
+    background: var(--chip);
+    color: var(--muted);
+    transition: background .25s, color .25s;
+  }
+  .step.on { background: var(--brand); color: #fff; }
+
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 12px 0 2px; }
+  button {
+    appearance: none;
+    border: 0;
+    border-radius: 999px;
+    background: var(--brand);
+    color: #fff;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    padding: 10px 20px;
+    cursor: pointer;
+    transition: background .2s, transform .1s;
+  }
+  button:hover { background: var(--brand-ink); }
+  button:active { transform: scale(.97); }
+  button.ghost {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--line);
+    padding: 9px 16px;
+    font-weight: 500;
+  }
+  button.ghost:hover { color: var(--ink); background: var(--soft); }
+  button.ghost.playing { color: var(--danger); border-color: var(--danger); }
+
+  .segbtn {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--line);
+    padding: 8px 14px;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .segbtn:hover { color: var(--ink); background: var(--soft); }
+  .segbtn.on { background: var(--brand); color: #fff; border-color: var(--brand); }
+
+  .adjust {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--muted);
+    padding: 7px 12px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--soft);
+  }
+  .adjust input { width: 60px; accent-color: var(--brand); margin: 0; }
+  .adjust output { font-variant-numeric: tabular-nums; color: var(--ink); font-weight: 600; min-width: 26px; }
+
+  .line {
+    min-height: 52px;
+    margin: 12px 0 0;
+    padding: 12px 14px;
+    background: var(--soft);
+    border-left: 3px solid var(--brand);
+    border-radius: 10px;
+    font-size: 15px;
+  }
+
+  .result {
+    margin-top: 14px;
+    padding: 16px 18px;
+    border-radius: 14px;
+    background: var(--ok-bg);
+    border: 1px solid var(--ok-line);
+    animation: pop .35s ease both;
+  }
+  @keyframes pop {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
+  .result-k { font-size: 12px; font-weight: 700; letter-spacing: .14em; color: var(--ok); }
+  .formula { margin: 6px 0 2px; font-size: 19px; font-weight: 700; }
+  .calc { margin: 0; color: var(--muted); font-size: 15px; font-variant-numeric: tabular-nums; }
+  .note { margin: 8px 0 0; font-size: 14px; color: var(--ok); }
+  .hint { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+
+  .foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 16px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .foot button { padding: 6px 13px; font-size: 13px; }
+
+  @media (max-width: 520px) {
+    .card { padding: 16px; border-radius: 16px; }
+    h1 { font-size: 20px; }
+    .controls { gap: 9px; }
+    .adjust input { width: 50px; }
+    .segbtn { padding: 7px 11px; font-size: 13px; }
+  }
+</style>
+</head>
+<body>
+<main class="card">
+  <header>
+    <span class="tag">六年级下 · 百分数·折扣</span>
+    <h1>百分数·折扣</h1>
+    <p class="q">一双运动鞋原价 200 元，商店打八折。八折就是按原价的 80% 卖，现价是多少？</p>
+  </header>
+
+  <section class="stage" aria-label="原价条按折扣收缩成现价的演示">
+    <svg id="board" viewBox="0 0 640 300" role="img" aria-label="原价看成百分之百，打几折就保留百分之几十">
+      <text class="count-text" id="countText" x="320" y="26" text-anchor="middle"></text>
+      <text class="badge-text" id="badgeText" x="60" y="76"></text>
+
+      <rect class="base-bar" x="60" y="110" width="520" height="76" rx="12"></rect>
+      <rect class="pay-bar" id="payBar" x="60" y="110" width="520" height="76" rx="12"></rect>
+      <text class="bar-text" id="payText" x="320" y="156" text-anchor="middle">原价 200 元</text>
+      <text class="save-text" id="saveText" x="566" y="100" text-anchor="middle" hidden></text>
+
+      <g aria-hidden="true">
+        <line class="tick-line" x1="60" y1="196" x2="60" y2="206"></line>
+        <text class="tick-text" x="60" y="222" text-anchor="middle">0%</text>
+        <line class="tick-line" x1="320" y1="196" x2="320" y2="206"></line>
+        <text class="tick-text" x="320" y="222" text-anchor="middle">50%</text>
+        <line class="tick-line" x1="580" y1="196" x2="580" y2="206"></line>
+        <text class="tick-text" x="580" y="222" text-anchor="middle">100%</text>
+      </g>
+      <text class="orig-text" id="origText" x="60" y="262"></text>
+    </svg>
+    <div class="stats" aria-live="polite">
+      <span class="stat">原价 <b id="priceNow">200</b> 元</span>
+      <span class="stat">折扣 <b id="discNow">80</b>%</span>
+      <span class="stat" id="payStat">现价 <b id="payNow">?</b> 元</span>
+    </div>
+  </section>
+
+  <div class="stepper" aria-hidden="true">
+    <span class="step on" id="step1">1 看原价</span>
+    <span class="step" id="step2">2 打折缩水</span>
+    <span class="step" id="step3">3 结论</span>
+  </div>
+
+  <section class="controls">
+    <button id="action" type="button">💸 打折！</button>
+    <button id="auto" class="ghost" type="button">▶ 自动演示</button>
+    <button class="segbtn" data-d="90" type="button">九折</button>
+    <button class="segbtn on" data-d="80" type="button">八折</button>
+    <button class="segbtn" data-d="70" type="button">七折</button>
+    <button class="segbtn" data-d="60" type="button">六折</button>
+    <label class="adjust">原价
+      <input id="pIn" type="range" min="100" max="300" step="50" value="200" aria-label="调整商品原价">
+      <output id="pVal">200</output>
+    </label>
+  </section>
+
+  <p class="line" id="line" aria-live="polite">原价 200 元看成 100%。打八折就是只付 80%，看看价格条缩水成多少。</p>
+
+  <section class="result" id="result" hidden>
+    <div class="result-k">结论</div>
+    <p class="formula">现价 = 原价 × 折扣（几折就是百分之几十）</p>
+    <p class="calc" id="calc">200 × 80% = 160（元）</p>
+    <p class="note" id="note">把原价平均分成 100 份，八折取其中 80 份：200 × 0.8 = 160 元，省了 200 − 160 = 40 元。</p>
+    <p class="hint">口诀：几折就是百分之几十，现价 = 原价 × 折扣。易错：八折是 80% 不是 8%；先算现价，再算省多少。</p>
+  </section>
+
+  <footer class="foot">
+    <span>图解数学 · 卡片 17 / 19</span>
+    <button class="ghost" id="reset" type="button">↺ 重置</button>
+  </footer>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  var BAR_X = 60;
+  var BAR_W = 520;             /* 100% 对应的像素宽 */
+  var ZHE = { 90: '九折', 80: '八折', 70: '七折', 60: '六折' };
+
+  var price = 200;             /* 原价 100~300，步长 50 */
+  var disc = 80;               /* 折扣百分数：80 表示八折 */
+  var state = 'before';        /* before | slashing | done */
+  var curW = BAR_W;            /* 现价条当前宽度 */
+
+  var slashRaf = null;
+  var slashFrom = BAR_W;
+  var slashTo = BAR_W;
+  var slashStart = 0;
+  var autoSeq = [90, 80, 70, 60];
+  var autoIdx = 0;
+  var autoTimers = [];
+  var autoPlaying = false;
+
+  var countText = document.getElementById('countText');
+  var badgeText = document.getElementById('badgeText');
+  var payBar = document.getElementById('payBar');
+  var payText = document.getElementById('payText');
+  var saveText = document.getElementById('saveText');
+  var origText = document.getElementById('origText');
+  var priceNow = document.getElementById('priceNow');
+  var discNow = document.getElementById('discNow');
+  var payNow = document.getElementById('payNow');
+  var payStat = document.getElementById('payStat');
+  var step1 = document.getElementById('step1');
+  var step2 = document.getElementById('step2');
+  var step3 = document.getElementById('step3');
+  var actionBtn = document.getElementById('action');
+  var autoBtn = document.getElementById('auto');
+  var resetBtn = document.getElementById('reset');
+  var lineEl = document.getElementById('line');
+  var resultEl = document.getElementById('result');
+  var calcEl = document.getElementById('calc');
+  var noteEl = document.getElementById('note');
+  var pIn = document.getElementById('pIn');
+  var pVal = document.getElementById('pVal');
+  var segBtns = document.querySelectorAll('.segbtn');
+
+  function toggle(node, visible) {
+    if (visible) {
+      node.removeAttribute('hidden');
+    } else {
+      node.setAttribute('hidden', '');
+    }
+  }
+
+  function payPrice() {
+    return price * disc / 100;
+  }
+
+  function savePrice() {
+    return price - payPrice();
+  }
+
+  /* 按给定宽度画现价条 */
+  function layoutBar(w) {
+    curW = w;
+    payBar.setAttribute('width', String(w));
+    payText.setAttribute('x', String(BAR_X + w / 2));
+  }
+
+  function setStep(n) {
+    step1.className = 'step' + (n === 1 ? ' on' : '');
+    step2.className = 'step' + (n === 2 ? ' on' : '');
+    step3.className = 'step' + (n === 3 ? ' on' : '');
+  }
+
+  function renderSeg() {
+    for (var i = 0; i < segBtns.length; i++) {
+      segBtns[i].className = 'segbtn'
+        + (Number(segBtns[i].getAttribute('data-d')) === disc ? ' on' : '');
+    }
+  }
+
+  function render() {
+    var done = state === 'done';
+
+    priceNow.textContent = String(price);
+    discNow.textContent = String(disc);
+    payNow.textContent = done ? String(payPrice()) : '?';
+    payStat.className = 'stat' + (done ? ' done' : '');
+
+    pIn.value = String(price);
+    pVal.textContent = String(price);
+    renderSeg();
+
+    badgeText.textContent = '🏷 ' + ZHE[disc] + ' = ' + disc + '%';
+    origText.textContent = '原价 ' + price + ' 元 = 100%';
+
+    if (state === 'before') {
+      countText.textContent = '原价 ' + price + ' 元 · 打' + ZHE[disc];
+      lineEl.textContent = '原价 ' + price + ' 元看成 100%。打' + ZHE[disc] + '就是只付 ' + disc
+        + '%，看看价格条缩水成多少。';
+      payText.textContent = '原价 ' + price + ' 元';
+      toggle(saveText, false);
+      actionBtn.textContent = '💸 打折！';
+    } else if (state === 'slashing') {
+      countText.textContent = '正在打折…';
+      lineEl.textContent = '价格条正在从 100% 缩到 ' + disc + '%……';
+      toggle(saveText, false);
+      actionBtn.textContent = '💸 打着…';
+    } else {
+      countText.textContent = ZHE[disc] + ' = ' + disc + '%';
+      lineEl.textContent = '打' + ZHE[disc] + '后，现价是 ' + price + ' × ' + disc + '% = ' + payPrice()
+        + ' 元，省下 ' + savePrice() + ' 元。';
+      payText.textContent = '现价 ' + payPrice() + ' 元';
+      saveText.textContent = '省 ' + savePrice() + ' 元';
+      saveText.setAttribute('x', String(BAR_X + curW + (BAR_W - curW) / 2));
+      toggle(saveText, true);
+      actionBtn.textContent = '↺ 再来一次';
+    }
+
+    resultEl.hidden = !done;
+    if (done) {
+      calcEl.textContent = price + ' × ' + disc + '% = ' + payPrice() + '（元）';
+      noteEl.textContent = '把原价平均分成 100 份，' + ZHE[disc] + '取其中 ' + disc
+        + ' 份：' + price + ' × ' + (disc / 100) + ' = ' + payPrice()
+        + ' 元，省了 ' + price + ' − ' + payPrice() + ' = ' + savePrice() + ' 元。';
+    }
+
+    setStep(state === 'before' ? 1 : (state === 'slashing' ? 2 : 3));
+  }
+
+  function easeOut(t) {
+    return 1 - Math.pow(1 - t, 3);
+  }
+
+  function slashTick(now) {
+    var t = Math.min(1, (now - slashStart) / 800);
+    layoutBar(slashFrom + (slashTo - slashFrom) * easeOut(t));
+    if (t < 1) {
+      slashRaf = requestAnimationFrame(slashTick);
+    } else {
+      slashRaf = null;
+      finishSlash();
+    }
+  }
+
+  function finishSlash() {
+    state = 'done';
+    render();
+    if (autoPlaying) {
+      autoTimers.push(setTimeout(nextAutoStep, 600));
+    }
+  }
+
+  function slash() {
+    if (state !== 'before') { return; }
+    state = 'slashing';
+    slashFrom = BAR_W;
+    slashTo = BAR_W * disc / 100;
+    slashStart = performance.now();
+    render();
+    slashRaf = requestAnimationFrame(slashTick);
+  }
+
+  function cancelSlash() {
+    if (slashRaf !== null) {
+      cancelAnimationFrame(slashRaf);
+      slashRaf = null;
+    }
+    if (state === 'slashing') {
+      state = 'before';
+      layoutBar(BAR_W);
+    }
+  }
+
+  function clearAutoTimers() {
+    for (var i = 0; i < autoTimers.length; i++) {
+      clearTimeout(autoTimers[i]);
+    }
+    autoTimers = [];
+  }
+
+  function setAutoUi(playing) {
+    autoPlaying = playing;
+    autoBtn.textContent = playing ? '■ 停止播放' : '▶ 自动演示';
+    autoBtn.className = 'ghost' + (playing ? ' playing' : '');
+  }
+
+  function stopAuto() {
+    clearAutoTimers();
+    setAutoUi(false);
+  }
+
+  /* 恢复价格条到未打折状态，不清自动演示 */
+  function resetBoard() {
+    cancelSlash();
+    state = 'before';
+    layoutBar(BAR_W);
+  }
+
+  function resetAll() {
+    stopAuto();
+    resetBoard();
+    price = 200;
+    disc = 80;
+    render();
+  }
+
+  function nextAutoStep() {
+    autoIdx += 1;
+    if (autoIdx >= autoSeq.length) {
+      stopAuto();
+      return;
+    }
+    disc = autoSeq[autoIdx];
+    resetBoard();
+    render();
+    autoTimers.push(setTimeout(slash, 500));
+  }
+
+  function playAuto() {
+    if (autoPlaying) {
+      stopAuto();
+      cancelSlash();
+      render();
+      return;
+    }
+    autoIdx = -1;
+    setAutoUi(true);
+    nextAutoStep();
+  }
+
+  actionBtn.addEventListener('click', function () {
+    stopAuto();
+    if (state === 'done') {
+      resetAll();
+    } else {
+      slash();
+    }
+  });
+
+  for (var i = 0; i < segBtns.length; i++) {
+    segBtns[i].addEventListener('click', function () {
+      stopAuto();
+      disc = Number(this.getAttribute('data-d'));
+      resetBoard();
+      render();
+    });
+  }
+
+  function onAdjust() {
+    stopAuto();
+    price = Number(pIn.value);
+    resetBoard();
+    render();
+  }
+
+  pIn.addEventListener('input', onAdjust);
+  resetBtn.addEventListener('click', resetAll);
+  autoBtn.addEventListener('click', playAuto);
+
+  layoutBar(BAR_W);
+  render();
+})();
+</script>
+</body>
+</html>

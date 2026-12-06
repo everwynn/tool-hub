@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>负数与数轴 · 图解数学</title>
+<style>
+  :root {
+    --bg: #f1f5f9;
+    --card: #ffffff;
+    --ink: #0f172a;
+    --muted: #64748b;
+    --line: #e2e8f0;
+    --soft: #f8fafc;
+    --chip: #e2e8f0;
+    --brand: #2563eb;
+    --brand-ink: #1d4ed8;
+    --board: #eff6ff;
+    --rest: #dbeafe;
+    --rest-line: #2563eb;
+    --alt: #fde68a;
+    --alt-line: #d97706;
+    --ok: #047857;
+    --ok-bg: #ecfdf5;
+    --ok-line: #a7f3d0;
+    --danger: #ef4444;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #020617;
+      --card: #0f172a;
+      --ink: #e2e8f0;
+      --muted: #94a3b8;
+      --line: #1e293b;
+      --soft: #111c31;
+      --chip: #1e293b;
+      --brand: #3b82f6;
+      --brand-ink: #93c5fd;
+      --board: #0b1220;
+      --rest: #1e3a8a;
+      --rest-line: #60a5fa;
+      --alt: #78350f;
+      --alt-line: #fbbf24;
+      --ok: #6ee7b7;
+      --ok-bg: #052e2b;
+      --ok-line: #065f46;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px 14px 48px;
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.65 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .card {
+    max-width: 760px;
+    margin: 0 auto;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    padding: 22px;
+    box-shadow: 0 12px 34px -20px rgba(15, 23, 42, .3);
+  }
+  .tag {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .02em;
+    color: #fff;
+    background: var(--brand);
+    padding: 3px 10px;
+    border-radius: 999px;
+  }
+  h1 { font-size: 24px; line-height: 1.3; margin: 10px 0 6px; }
+  .q { margin: 0 0 16px; color: var(--muted); font-size: 15px; }
+
+  .stage {
+    background: var(--board);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 4px;
+    overflow: hidden;
+  }
+  svg { display: block; width: 100%; height: auto; }
+  /* SVG 元素不识别 HTML 的 hidden 属性，需要显式落地为 display:none */
+  svg [hidden] { display: none; }
+
+  .axis { stroke: var(--muted); stroke-width: 2; }
+  .tick { stroke: var(--muted); stroke-width: 1.5; }
+  .tick.zero { stroke: var(--ok); stroke-width: 3; }
+  .tick-text { font-size: 13px; font-weight: 600; fill: var(--muted); }
+  .tick-text.zero { fill: var(--ok); }
+  .neg-zone { fill: var(--rest); opacity: .55; }
+  .pos-zone { fill: var(--alt); opacity: .45; }
+  .zone-text { font-size: 14px; font-weight: 700; fill: var(--muted); }
+  .zero-line { stroke: var(--ok); stroke-width: 2; stroke-dasharray: 5 5; opacity: .8; }
+  .info-text { font-size: 17px; font-weight: 700; fill: var(--ink); }
+  .temp-dot { fill: var(--brand); stroke: #fff; stroke-width: 2.5; }
+  .temp-dot.ok { fill: var(--ok); }
+  .trail { stroke: var(--alt-line); stroke-width: 5; stroke-linecap: round; opacity: .85; }
+  .arrow-head { fill: var(--alt-line); }
+  .dot-label { font-size: 15px; font-weight: 700; fill: var(--brand-ink); }
+  .dot-label.ok { fill: var(--ok); }
+  .count-text { font-size: 13px; font-weight: 600; fill: var(--muted); }
+
+  .stats {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    padding: 9px 8px 5px;
+  }
+  .stat {
+    font-size: 13px;
+    color: var(--muted);
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 3px 11px;
+  }
+  .stat b { color: var(--ink); font-variant-numeric: tabular-nums; }
+  .stat.done { color: var(--ok); border-color: var(--ok-line); background: var(--ok-bg); }
+  .stat.done b { color: var(--ok); }
+
+  .stepper { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 2px; }
+  .step {
+    font-size: 12px;
+    padding: 3px 11px;
+    border-radius: 999px;
+    background: var(--chip);
+    color: var(--muted);
+    transition: background .25s, color .25s;
+  }
+  .step.on { background: var(--brand); color: #fff; }
+
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 12px 0 2px; }
+  button {
+    appearance: none;
+    border: 0;
+    border-radius: 999px;
+    background: var(--brand);
+    color: #fff;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    padding: 10px 20px;
+    cursor: pointer;
+    transition: background .2s, transform .1s;
+  }
+  button:hover { background: var(--brand-ink); }
+  button:active { transform: scale(.97); }
+  button.ghost {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--line);
+    padding: 9px 16px;
+    font-weight: 500;
+  }
+  button.ghost:hover { color: var(--ink); background: var(--soft); }
+  button.ghost.playing { color: var(--danger); border-color: var(--danger); }
+
+  .adjust {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--muted);
+    padding: 7px 12px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--soft);
+  }
+  .adjust input { width: 64px; accent-color: var(--brand); margin: 0; }
+  .adjust output { font-variant-numeric: tabular-nums; color: var(--ink); font-weight: 600; min-width: 20px; }
+
+  .line {
+    min-height: 52px;
+    margin: 12px 0 0;
+    padding: 12px 14px;
+    background: var(--soft);
+    border-left: 3px solid var(--brand);
+    border-radius: 10px;
+    font-size: 15px;
+  }
+
+  .result {
+    margin-top: 14px;
+    padding: 16px 18px;
+    border-radius: 14px;
+    background: var(--ok-bg);
+    border: 1px solid var(--ok-line);
+    animation: pop .35s ease both;
+  }
+  @keyframes pop {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
+  .result-k { font-size: 12px; font-weight: 700; letter-spacing: .14em; color: var(--ok); }
+  .formula { margin: 6px 0 2px; font-size: 19px; font-weight: 700; }
+  .calc { margin: 0; color: var(--muted); font-size: 15px; font-variant-numeric: tabular-nums; }
+  .note { margin: 8px 0 0; font-size: 14px; color: var(--ok); }
+  .hint { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+
+  .foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 16px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .foot button { padding: 6px 13px; font-size: 13px; }
+
+  @media (max-width: 520px) {
+    .card { padding: 16px; border-radius: 16px; }
+    h1 { font-size: 20px; }
+    .controls { gap: 9px; }
+    .adjust input { width: 54px; }
+  }
+</style>
+</head>
+<body>
+<main class="card">
+  <header>
+    <span class="tag">六年级下 · 负数</span>
+    <h1>负数与数轴</h1>
+    <p class="q">今天气温 -3°C，中午上升了 5°C。在数轴上从 -3 往右走 5 格，会停在哪里？</p>
+  </header>
+
+  <section class="stage" aria-label="数轴上温度点从负数升温滑到正数的演示">
+    <svg id="board" viewBox="0 0 640 320" role="img" aria-label="数轴以 0 为界，左边是负数右边是正数，-3 往右走 5 格到 2">
+      <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+          <path class="arrow-head" d="M0,0 L10,5 L0,10 Z"></path>
+        </marker>
+      </defs>
+
+      <text class="count-text" id="countText" x="320" y="26" text-anchor="middle"></text>
+      <text class="info-text" id="infoText" x="320" y="64" text-anchor="middle"></text>
+
+      <!-- 负数区 / 正数区 -->
+      <rect class="neg-zone" x="50" y="126" width="262" height="34" rx="8"></rect>
+      <rect class="pos-zone" x="318" y="126" width="262" height="34" rx="8"></rect>
+      <text class="zone-text" x="181" y="148" text-anchor="middle">负数</text>
+      <text class="zone-text" x="449" y="148" text-anchor="middle">正数</text>
+      <line class="zero-line" id="zeroLine" x1="315" y1="112" x2="315" y2="292"></line>
+
+      <!-- 数轴 -6 到 6 -->
+      <g id="axisGroup"></g>
+
+      <!-- 升温轨迹与温度点 -->
+      <line class="trail" id="trail" x1="0" y1="220" x2="0" y2="220" marker-end="url(#arrow)" hidden></line>
+      <circle class="temp-dot" id="tempDot" cx="0" cy="220" r="9"></circle>
+      <text class="dot-label" id="dotLabel" x="0" y="198" text-anchor="middle"></text>
+    </svg>
+    <div class="stats" aria-live="polite">
+      <span class="stat">起点 <b id="startNow">-3</b> °C</span>
+      <span class="stat">上升 <b id="riseNow">5</b> °C</span>
+      <span class="stat" id="endStat">现在 <b id="endNow">?</b> °C</span>
+    </div>
+  </section>
+
+  <div class="stepper" aria-hidden="true">
+    <span class="step on" id="step1">1 看数轴</span>
+    <span class="step" id="step2">2 往右升温</span>
+    <span class="step" id="step3">3 结论</span>
+  </div>
+
+  <section class="controls">
+    <button id="action" type="button">🌡 升温！</button>
+    <button id="auto" class="ghost" type="button">▶ 自动演示</button>
+    <label class="adjust">起始温度
+      <input id="sIn" type="range" min="-5" max="-1" step="1" value="-3" aria-label="调整起始温度">
+      <output id="sVal">-3</output>
+    </label>
+    <label class="adjust">上升
+      <input id="rIn" type="range" min="1" max="6" step="1" value="5" aria-label="调整上升的温度">
+      <output id="rVal">5</output>
+    </label>
+  </section>
+
+  <p class="line" id="line" aria-live="polite">今天气温 -3°C，中午上升 5°C。在数轴上从 -3 往右走 5 格，会停在哪里？</p>
+
+  <section class="result" id="result" hidden>
+    <div class="result-k">结论</div>
+    <p class="formula">-3 + 5 = 2（往右走就是加）</p>
+    <p class="calc" id="calc">-3 + 5 = 2（°C）</p>
+    <p class="note" id="note">从 -3 往右走 5 格：先走到 0 用掉 3 格，还剩 2 格，停在 2。0 是正数和负数的分界。</p>
+    <p class="hint">口诀：0 左负，0 右正；往右变大，往左变小。易错：「-3 + 5」不是 -8：负号表示 0 左边，不是减法。</p>
+  </section>
+
+  <footer class="foot">
+    <span>图解数学 · 卡片 19 / 19</span>
+    <button class="ghost" id="reset" type="button">↺ 重置</button>
+  </footer>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  var MIN = -6;                /* 数轴最小刻度 */
+  var MAX = 6;                 /* 数轴最大刻度 */
+  var X0 = 50;                 /* -6 的横坐标 */
+  var X1 = 580;                /* 6 的横坐标 */
+  var AXIS_Y = 220;
+  var STEP = (X1 - X0) / (MAX - MIN);
+
+  var start = -3;              /* 起始温度 -5~-1 */
+  var rise = 5;                /* 上升温度 1~6 */
+  var state = 'idle';          /* idle | warming | done */
+  var curPos = start;          /* 温度点当前位置（可为小数） */
+  var warmRaf = null;
+  var warmStart = 0;
+  var warmFrom = 0;
+  var warmTo = 0;
+  var autoTimers = [];
+  var autoPlaying = false;
+
+  var countText = document.getElementById('countText');
+  var infoText = document.getElementById('infoText');
+  var axisGroup = document.getElementById('axisGroup');
+  var trail = document.getElementById('trail');
+  var tempDot = document.getElementById('tempDot');
+  var dotLabel = document.getElementById('dotLabel');
+  var startNow = document.getElementById('startNow');
+  var riseNow = document.getElementById('riseNow');
+  var endNow = document.getElementById('endNow');
+  var endStat = document.getElementById('endStat');
+  var step1 = document.getElementById('step1');
+  var step2 = document.getElementById('step2');
+  var step3 = document.getElementById('step3');
+  var actionBtn = document.getElementById('action');
+  var autoBtn = document.getElementById('auto');
+  var resetBtn = document.getElementById('reset');
+  var lineEl = document.getElementById('line');
+  var resultEl = document.getElementById('result');
+  var calcEl = document.getElementById('calc');
+  var noteEl = document.getElementById('note');
+  var sIn = document.getElementById('sIn');
+  var rIn = document.getElementById('rIn');
+  var sVal = document.getElementById('sVal');
+  var rVal = document.getElementById('rVal');
+
+  function el(tagName, attrs) {
+    var node = document.createElementNS(SVG_NS, tagName);
+    for (var key in attrs) {
+      if (Object.prototype.hasOwnProperty.call(attrs, key)) {
+        node.setAttribute(key, attrs[key]);
+      }
+    }
+    return node;
+  }
+
+  function toggle(node, visible) {
+    if (visible) {
+      node.removeAttribute('hidden');
+    } else {
+      node.setAttribute('hidden', '');
+    }
+  }
+
+  function xOf(v) {
+    return X0 + (v - MIN) * STEP;
+  }
+
+  function buildAxis() {
+    var i, v, x;
+    axisGroup.textContent = '';
+
+    axisGroup.appendChild(el('line', {
+      x1: X0, y1: AXIS_Y, x2: X1, y2: AXIS_Y, 'class': 'axis'
+    }));
+
+    for (i = 0; i <= MAX - MIN; i++) {
+      v = MIN + i;
+      x = xOf(v);
+      axisGroup.appendChild(el('line', {
+        x1: x, y1: AXIS_Y - 7, x2: x, y2: AXIS_Y + 7,
+        'class': 'tick' + (v === 0 ? ' zero' : '')
+      }));
+      var label = el('text', {
+        x: x, y: AXIS_Y + 28, 'text-anchor': 'middle',
+        'class': 'tick-text' + (v === 0 ? ' zero' : '')
+      });
+      label.textContent = String(v);
+      axisGroup.appendChild(label);
+    }
+  }
+
+  function setStep(n) {
+    step1.className = 'step' + (n === 1 ? ' on' : '');
+    step2.className = 'step' + (n === 2 ? ' on' : '');
+    step3.className = 'step' + (n === 3 ? ' on' : '');
+  }
+
+  /* 把温度点放到某个值处；showTrail 决定是否画从起点到这里的轨迹 */
+  function placeDot(v, showTrail) {
+    curPos = v;
+    tempDot.setAttribute('cx', String(xOf(v)));
+    if (showTrail) {
+      toggle(trail, true);
+      trail.setAttribute('x1', String(xOf(start)));
+      trail.setAttribute('x2', String(xOf(v)));
+    } else {
+      toggle(trail, false);
+    }
+  }
+
+  function render() {
+    var done = state === 'done';
+    var end = start + rise;
+
+    startNow.textContent = String(start);
+    riseNow.textContent = String(rise);
+    endNow.textContent = done ? String(end) : '?';
+    endStat.className = 'stat' + (done ? ' done' : '');
+
+    sIn.value = String(start);
+    rIn.value = String(rise);
+    sVal.textContent = String(start);
+    rVal.textContent = String(rise);
+
+    if (state === 'idle') {
+      countText.textContent = '0 左边是负数，右边是正数';
+      infoText.textContent = '起点 ' + start + '°C，要上升 ' + rise + '°C';
+      lineEl.textContent = '今天气温 ' + start + '°C，中午上升 ' + rise
+        + '°C。在数轴上从 ' + start + ' 往右走 ' + rise + ' 格，会停在哪里？';
+      dotLabel.textContent = start + '°C';
+      dotLabel.setAttribute('class', 'dot-label');
+      dotLabel.setAttribute('x', String(xOf(start)));
+      toggle(dotLabel, true);
+      tempDot.setAttribute('class', 'temp-dot');
+      actionBtn.textContent = '🌡 升温！';
+    } else if (state === 'warming') {
+      infoText.textContent = start + ' + ' + rise + ' = ?';
+      lineEl.textContent = '温度点正在从 ' + start + ' 往右走 ' + rise + ' 格……';
+      toggle(dotLabel, false);
+      actionBtn.textContent = '🌡 升温中…';
+    } else {
+      countText.textContent = '0 是分界：先到 0，再走剩下的';
+      infoText.textContent = start + ' + ' + rise + ' = ' + end;
+      lineEl.textContent = '从 ' + start + ' 往右走 ' + rise + ' 格，停在了 ' + end
+        + '。往右走就是加法，' + start + ' + ' + rise + ' = ' + end + '。';
+      dotLabel.textContent = end + '°C';
+      dotLabel.setAttribute('class', 'dot-label ok');
+      dotLabel.setAttribute('x', String(xOf(end)));
+      toggle(dotLabel, true);
+      tempDot.setAttribute('class', 'temp-dot ok');
+      actionBtn.textContent = '↺ 再来一次';
+    }
+
+    resultEl.hidden = !done;
+    if (done) {
+      calcEl.textContent = start + ' + ' + rise + ' = ' + end + '（°C）';
+      var crossed = start + rise > 0 && start < 0;
+      noteEl.textContent = '从 ' + start + ' 往右走 ' + rise + ' 格'
+        + (crossed ? '：先走到 0 用掉 ' + Math.abs(start) + ' 格，还剩 ' + (rise - Math.abs(start))
+          + ' 格，停在 ' + end + '。' : '，停在 ' + end + '。')
+        + '0 是正数和负数的分界。';
+    }
+
+    setStep(state === 'idle' ? 1 : (state === 'warming' ? 2 : 3));
+  }
+
+  function easeInOut(t) {
+    return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+  }
+
+  function warmTick(now) {
+    var t = Math.min(1, (now - warmStart) / 700);
+    placeDot(warmFrom + (warmTo - warmFrom) * easeInOut(t), true);
+    if (t < 1) {
+      warmRaf = requestAnimationFrame(warmTick);
+    } else {
+      warmRaf = null;
+      finishWarm();
+    }
+  }
+
+  function finishWarm() {
+    state = 'done';
+    placeDot(start + rise, true);
+    render();
+    if (autoPlaying) {
+      autoTimers.push(setTimeout(function () {
+        stopAuto();
+      }, 1700));
+    }
+  }
+
+  function warmUp() {
+    if (state !== 'idle') { return; }
+    state = 'warming';
+    warmFrom = start;
+    warmTo = start + rise;
+    warmStart = performance.now();
+    render();
+    warmRaf = requestAnimationFrame(warmTick);
+  }
+
+  function cancelWarm() {
+    if (warmRaf !== null) {
+      cancelAnimationFrame(warmRaf);
+      warmRaf = null;
+    }
+    if (state === 'warming') {
+      state = 'idle';
+    }
+  }
+
+  function clearAutoTimers() {
+    for (var i = 0; i < autoTimers.length; i++) {
+      clearTimeout(autoTimers[i]);
+    }
+    autoTimers = [];
+  }
+
+  function setAutoUi(playing) {
+    autoPlaying = playing;
+    autoBtn.textContent = playing ? '■ 停止播放' : '▶ 自动演示';
+    autoBtn.className = 'ghost' + (playing ? ' playing' : '');
+  }
+
+  function stopAuto() {
+    clearAutoTimers();
+    setAutoUi(false);
+  }
+
+  function resetAll() {
+    stopAuto();
+    cancelWarm();
+    start = -3;
+    rise = 5;
+    state = 'idle';
+    placeDot(start, false);
+    render();
+  }
+
+  function playAuto() {
+    if (autoPlaying) {
+      stopAuto();
+      cancelWarm();
+      placeDot(start, false);
+      render();
+      return;
+    }
+    stopAuto();
+    start = -3;
+    rise = 5;
+    state = 'idle';
+    placeDot(start, false);
+    render();
+    setAutoUi(true);
+    autoTimers.push(setTimeout(warmUp, 450));
+  }
+
+  actionBtn.addEventListener('click', function () {
+    stopAuto();
+    if (state === 'done') {
+      resetAll();
+    } else {
+      warmUp();
+    }
+  });
+
+  function onAdjust() {
+    stopAuto();
+    cancelWarm();
+    start = Number(sIn.value);
+    rise = Number(rIn.value);
+    state = 'idle';
+    placeDot(start, false);
+    render();
+  }
+
+  sIn.addEventListener('input', onAdjust);
+  rIn.addEventListener('input', onAdjust);
+  resetBtn.addEventListener('click', resetAll);
+  autoBtn.addEventListener('click', playAuto);
+
+  buildAxis();
+  placeDot(start, false);
+  render();
+})();
+</script>
+</body>
+</html>

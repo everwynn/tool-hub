@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>圆锥体积 · 图解数学</title>
+<style>
+  :root {
+    --bg: #f1f5f9;
+    --card: #ffffff;
+    --ink: #0f172a;
+    --muted: #64748b;
+    --line: #e2e8f0;
+    --soft: #f8fafc;
+    --chip: #e2e8f0;
+    --brand: #2563eb;
+    --brand-ink: #1d4ed8;
+    --board: #eff6ff;
+    --rest: #dbeafe;
+    --rest-line: #2563eb;
+    --water: #7dd3fc;
+    --water-line: #0284c7;
+    --alt-line: #d97706;
+    --ok: #047857;
+    --ok-bg: #ecfdf5;
+    --ok-line: #a7f3d0;
+    --danger: #ef4444;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #020617;
+      --card: #0f172a;
+      --ink: #e2e8f0;
+      --muted: #94a3b8;
+      --line: #1e293b;
+      --soft: #111c31;
+      --chip: #1e293b;
+      --brand: #3b82f6;
+      --brand-ink: #93c5fd;
+      --board: #0b1220;
+      --rest: #1e3a8a;
+      --rest-line: #60a5fa;
+      --water: #0c4a6e;
+      --water-line: #38bdf8;
+      --alt-line: #fbbf24;
+      --ok: #6ee7b7;
+      --ok-bg: #052e2b;
+      --ok-line: #065f46;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px 14px 48px;
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.65 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .card {
+    max-width: 760px;
+    margin: 0 auto;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    padding: 22px;
+    box-shadow: 0 12px 34px -20px rgba(15, 23, 42, .3);
+  }
+  .tag {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .02em;
+    color: #fff;
+    background: var(--brand);
+    padding: 3px 10px;
+    border-radius: 999px;
+  }
+  h1 { font-size: 24px; line-height: 1.3; margin: 10px 0 6px; }
+  .q { margin: 0 0 16px; color: var(--muted); font-size: 15px; }
+
+  .stage {
+    background: var(--board);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 4px;
+    overflow: hidden;
+  }
+  svg { display: block; width: 100%; height: auto; }
+  /* SVG 元素不识别 HTML 的 hidden 属性，需要显式落地为 display:none */
+  svg [hidden] { display: none; }
+
+  .vessel { fill: var(--rest); fill-opacity: .25; stroke: var(--rest-line); stroke-width: 2.5; }
+  .vessel-back { fill: none; stroke: var(--rest-line); stroke-width: 1.2; stroke-dasharray: 4 5; opacity: .5; }
+  .water { fill: var(--water); stroke: var(--water-line); stroke-width: 1.5; }
+  .drop { fill: var(--water-line); opacity: 0; transition: transform .55s ease-in, opacity .2s; }
+  .drop.flying { opacity: 1; transform: translateX(185px); }
+  .count-text { font-size: 13px; font-weight: 600; fill: var(--muted); }
+  .vessel-name { font-size: 13px; font-weight: 600; fill: var(--muted); }
+  .eq-text { font-size: 13px; font-weight: 600; fill: var(--alt-line); }
+  .mark-line { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 4; opacity: .7; }
+  .mark-text { font-size: 11px; font-weight: 600; fill: var(--muted); }
+
+  .stats {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    padding: 9px 8px 5px;
+  }
+  .stat {
+    font-size: 13px;
+    color: var(--muted);
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 3px 11px;
+  }
+  .stat b { color: var(--ink); font-variant-numeric: tabular-nums; }
+  .stat.done { color: var(--ok); border-color: var(--ok-line); background: var(--ok-bg); }
+  .stat.done b { color: var(--ok); }
+
+  .stepper { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 2px; }
+  .step {
+    font-size: 12px;
+    padding: 3px 11px;
+    border-radius: 999px;
+    background: var(--chip);
+    color: var(--muted);
+    transition: background .25s, color .25s;
+  }
+  .step.on { background: var(--brand); color: #fff; }
+
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 12px 0 2px; }
+  button {
+    appearance: none;
+    border: 0;
+    border-radius: 999px;
+    background: var(--brand);
+    color: #fff;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    padding: 10px 20px;
+    cursor: pointer;
+    transition: background .2s, transform .1s;
+  }
+  button:hover { background: var(--brand-ink); }
+  button:active { transform: scale(.97); }
+  button.ghost {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--line);
+    padding: 9px 16px;
+    font-weight: 500;
+  }
+  button.ghost:hover { color: var(--ink); background: var(--soft); }
+  button.ghost.playing { color: var(--danger); border-color: var(--danger); }
+
+  .line {
+    min-height: 52px;
+    margin: 12px 0 0;
+    padding: 12px 14px;
+    background: var(--soft);
+    border-left: 3px solid var(--brand);
+    border-radius: 10px;
+    font-size: 15px;
+  }
+
+  .result {
+    margin-top: 14px;
+    padding: 16px 18px;
+    border-radius: 14px;
+    background: var(--ok-bg);
+    border: 1px solid var(--ok-line);
+    animation: pop .35s ease both;
+  }
+  @keyframes pop {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
+  .result-k { font-size: 12px; font-weight: 700; letter-spacing: .14em; color: var(--ok); }
+  .formula { margin: 6px 0 2px; font-size: 19px; font-weight: 700; }
+  .calc { margin: 0; color: var(--muted); font-size: 15px; font-variant-numeric: tabular-nums; }
+  .note { margin: 8px 0 0; font-size: 14px; color: var(--ok); }
+  .hint { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+
+  .foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 16px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .foot button { padding: 6px 13px; font-size: 13px; }
+
+  @media (max-width: 520px) {
+    .card { padding: 16px; border-radius: 16px; }
+    h1 { font-size: 20px; }
+    .controls { gap: 9px; }
+  }
+</style>
+</head>
+<body>
+<main class="card">
+  <header>
+    <span class="tag">六年级下 · 圆锥体积</span>
+    <h1>圆锥的体积</h1>
+    <p class="q">等底等高的圆柱和圆锥，圆锥装满水倒进圆柱，要倒几次才能装满？</p>
+  </header>
+
+  <section class="stage" aria-label="圆锥一杯杯往圆柱里倒水的实验">
+    <svg id="board" viewBox="0 0 640 400" role="img" aria-label="等底等高的圆锥装满水倒进圆柱，三次正好装满">
+      <text class="count-text" id="countText" x="320" y="26" text-anchor="middle"></text>
+
+      <!-- 圆锥（左）：底 y=320，顶点 y=110，底半径 85 -->
+      <g id="cone">
+        <path class="vessel-back" id="coneBack"></path>
+        <path class="vessel" id="coneBody" d="M 95 320 L 180 110 L 265 320 A 85 24 0 0 1 95 320 Z"></path>
+        <path class="water" id="coneWater" d="M 95 320 L 180 110 L 265 320 A 85 24 0 0 1 95 320 Z" hidden></path>
+        <text class="vessel-name" x="180" y="370" text-anchor="middle">圆锥（装满水）</text>
+      </g>
+
+      <!-- 中间：等底等高提示 -->
+      <text class="eq-text" x="320" y="220" text-anchor="middle" transform="rotate(-90 320 220)">等底等高</text>
+
+      <!-- 水滴：从圆锥飞向圆柱 -->
+      <circle class="drop" id="drop" cx="205" cy="150" r="6"></circle>
+
+      <!-- 圆柱（右）：左 375 右 545，底 y=320，顶 y=110 -->
+      <g id="cylinder">
+        <path class="vessel" d="M 375 110 L 375 320 A 85 24 0 0 0 545 320 L 545 110"></path>
+        <ellipse class="vessel" cx="460" cy="110" rx="85" ry="24"></ellipse>
+        <g id="waterGroup" hidden>
+          <rect class="water" id="waterRect" x="375" y="320" width="170" height="0"></rect>
+          <ellipse class="water" id="waterTop" cx="460" cy="320" rx="85" ry="24"></ellipse>
+        </g>
+        <text class="vessel-name" x="460" y="370" text-anchor="middle">圆柱（接水）</text>
+
+        <!-- 1/3、2/3、满 刻度 -->
+        <line class="mark-line" x1="548" y1="250" x2="562" y2="250"></line>
+        <text class="mark-text" x="566" y="254">1/3</text>
+        <line class="mark-line" x1="548" y1="180" x2="562" y2="180"></line>
+        <text class="mark-text" x="566" y="184">2/3</text>
+        <line class="mark-line" x1="548" y1="110" x2="562" y2="110"></line>
+        <text class="mark-text" x="566" y="114">满</text>
+      </g>
+    </svg>
+    <div class="stats" aria-live="polite">
+      <span class="stat" id="coneStat">圆锥容积 <b id="coneV">?</b> 立方厘米</span>
+      <span class="stat">圆柱容积 <b id="buV">37.68</b> 立方厘米</span>
+      <span class="stat">已倒 <b id="cupNow">0</b> / 3 杯</span>
+    </div>
+  </section>
+
+  <div class="stepper" aria-hidden="true">
+    <span class="step on" id="step1">1 看容器</span>
+    <span class="step" id="step2">2 一杯杯倒</span>
+    <span class="step" id="step3">3 结论</span>
+  </div>
+
+  <section class="controls">
+    <button id="action" type="button">🫗 倒一次</button>
+    <button id="auto" class="ghost" type="button">▶ 自动演示</button>
+  </section>
+
+  <p class="line" id="line" aria-live="polite">左边圆锥和右边圆柱等底等高。把圆锥装满水，一杯一杯倒进圆柱，猜猜几次能装满？</p>
+
+  <section class="result" id="result" hidden>
+    <div class="result-k">结论</div>
+    <p class="formula">圆锥体积 = 1/3 × 底面积 × 高 = 1/3 πr²h</p>
+    <p class="calc" id="calc">3.14 × 2 × 2 × 3 ÷ 3 = 12.56（立方厘米）</p>
+    <p class="note" id="note">等底等高时，3 个圆锥才装满 1 个圆柱，所以圆锥体积是圆柱的 1/3：37.68 ÷ 3 = 12.56 立方厘米。</p>
+    <p class="hint">口诀：等底等高，锥是柱的三分之一。易错：「等底等高」是前提；圆锥体积最后别忘了除以 3。</p>
+  </section>
+
+  <footer class="foot">
+    <span>图解数学 · 卡片 16 / 19</span>
+    <button class="ghost" id="reset" type="button">↺ 重置</button>
+  </footer>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  var PI = 3.14;
+  var R = 2;                   /* 底面半径 2 厘米 */
+  var H = 3;                   /* 高 3 厘米 */
+
+  var YB = 320;                /* 容器底面中心 */
+  var GH = 210;                /* 圆柱高（像素） */
+  var TOP = YB - GH;           /* 圆柱顶 / 圆锥顶点 */
+
+  var state = 'idle';          /* idle | pouring | done */
+  var poured = 0;              /* 已倒杯数 0~3 */
+  var water = 0;               /* 圆柱水位比例 0~1 */
+  var pourStart = 0;
+  var pourFrom = 0;
+  var pourTo = 0;
+  var pourRaf = null;
+  var prepTimer = null;
+  var autoTimers = [];
+  var autoPlaying = false;
+
+  var board = document.getElementById('board');
+  var countText = document.getElementById('countText');
+  var coneWater = document.getElementById('coneWater');
+  var drop = document.getElementById('drop');
+  var waterGroup = document.getElementById('waterGroup');
+  var waterRect = document.getElementById('waterRect');
+  var waterTop = document.getElementById('waterTop');
+  var coneV = document.getElementById('coneV');
+  var coneStat = document.getElementById('coneStat');
+  var cupNow = document.getElementById('cupNow');
+  var step1 = document.getElementById('step1');
+  var step2 = document.getElementById('step2');
+  var step3 = document.getElementById('step3');
+  var actionBtn = document.getElementById('action');
+  var autoBtn = document.getElementById('auto');
+  var resetBtn = document.getElementById('reset');
+  var lineEl = document.getElementById('line');
+  var resultEl = document.getElementById('result');
+  var calcEl = document.getElementById('calc');
+  var noteEl = document.getElementById('note');
+
+  function toggle(node, visible) {
+    if (visible) {
+      node.removeAttribute('hidden');
+    } else {
+      node.setAttribute('hidden', '');
+    }
+  }
+
+  function fmt(n) {
+    return String(parseFloat(n.toFixed(2)));
+  }
+
+  function coneVolume() {
+    return PI * R * R * H / 3;
+  }
+
+  function cylinderVolume() {
+    return PI * R * R * H;
+  }
+
+  function renderWater() {
+    var h = water * GH;
+    var y = YB - h;
+    if (water <= 0.001) {
+      toggle(waterGroup, false);
+      return;
+    }
+    toggle(waterGroup, true);
+    waterRect.setAttribute('y', String(y));
+    waterRect.setAttribute('height', String(h));
+    waterTop.setAttribute('cy', String(y));
+  }
+
+  function setStep(n) {
+    step1.className = 'step' + (n === 1 ? ' on' : '');
+    step2.className = 'step' + (n === 2 ? ' on' : '');
+    step3.className = 'step' + (n === 3 ? ' on' : '');
+  }
+
+  function render() {
+    var done = state === 'done';
+
+    cupNow.textContent = String(poured);
+    coneV.textContent = done ? fmt(coneVolume()) : '?';
+    coneStat.className = 'stat' + (done ? ' done' : '');
+
+    if (state === 'idle' && poured === 0) {
+      countText.textContent = '等底等高的圆柱和圆锥';
+      lineEl.textContent = '左边圆锥和右边圆柱等底等高。把圆锥装满水，一杯一杯倒进圆柱，猜猜几次能装满？';
+      actionBtn.textContent = '🫗 倒一次';
+    } else if (state === 'pouring') {
+      countText.textContent = '正在倒第 ' + (poured + 1) + ' 杯…';
+      lineEl.textContent = '正在把第 ' + (poured + 1) + ' 杯水倒进圆柱……';
+      actionBtn.textContent = '🫗 倒着…';
+    } else if (!done) {
+      countText.textContent = '已倒 ' + poured + ' 杯，装了 ' + poured + '/3';
+      lineEl.textContent = '已经倒了 ' + poured + ' 杯，圆柱装了 ' + poured + '/3。还没满，继续倒！';
+      actionBtn.textContent = '🫗 再倒一杯';
+    } else {
+      countText.textContent = '3 杯正好装满';
+      lineEl.textContent = '倒了 3 杯正好装满：圆锥的体积是圆柱的 1/3，也就是 1/3 × 底面积 × 高。';
+      actionBtn.textContent = '↺ 再来一次';
+    }
+
+    resultEl.hidden = !done;
+    if (done) {
+      calcEl.textContent = '3.14 × ' + R + ' × ' + R + ' × ' + H + ' ÷ 3 = ' + fmt(coneVolume()) + '（立方厘米）';
+      noteEl.textContent = '等底等高时，3 个圆锥才装满 1 个圆柱，所以圆锥体积是圆柱的 1/3：'
+        + fmt(cylinderVolume()) + ' ÷ 3 = ' + fmt(coneVolume()) + ' 立方厘米。';
+    }
+
+    setStep(state === 'idle' && poured === 0 ? 1 : (done ? 3 : 2));
+  }
+
+  function easeInOut(t) {
+    return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+  }
+
+  function pourTick(now) {
+    var t = Math.min(1, (now - pourStart) / 650);
+    water = pourFrom + (pourTo - pourFrom) * easeInOut(t);
+    renderWater();
+    if (t < 1) {
+      pourRaf = requestAnimationFrame(pourTick);
+    } else {
+      pourRaf = null;
+      finishPour();
+    }
+  }
+
+  function finishPour() {
+    poured += 1;
+    state = poured >= 3 ? 'done' : 'idle';
+    toggle(coneWater, false);
+    coneWater.style.transition = '';
+    coneWater.style.opacity = '';
+    /* SVG 元素 className 只读，必须用 setAttribute 切换类名 */
+    drop.setAttribute('class', 'drop');
+    render();
+    if (state === 'done' && autoPlaying) {
+      autoTimers.push(setTimeout(function () {
+        stopAuto();
+      }, 1700));
+    } else if (state !== 'done' && autoPlaying) {
+      autoTimers.push(setTimeout(pourOnce, 750));
+    }
+  }
+
+  function pourOnce() {
+    if (state === 'pouring' || state === 'done') { return; }
+    state = 'pouring';
+    pourFrom = water;
+    pourTo = (poured + 1) / 3;
+
+    /* 先假装把圆锥装满水，再开始倒 */
+    toggle(coneWater, true);
+    render();
+    prepTimer = setTimeout(function () {
+      prepTimer = null;
+      drop.setAttribute('class', 'drop flying');
+      pourStart = performance.now();
+      pourRaf = requestAnimationFrame(pourTick);
+      /* 倒水过程中圆锥的水渐渐少了 */
+      coneWater.style.transition = 'opacity .55s';
+      coneWater.style.opacity = '0';
+    }, 260);
+  }
+
+  function clearAutoTimers() {
+    for (var i = 0; i < autoTimers.length; i++) {
+      clearTimeout(autoTimers[i]);
+    }
+    autoTimers = [];
+  }
+
+  function setAutoUi(playing) {
+    autoPlaying = playing;
+    autoBtn.textContent = playing ? '■ 停止播放' : '▶ 自动演示';
+    autoBtn.className = 'ghost' + (playing ? ' playing' : '');
+  }
+
+  function cancelPour() {
+    if (pourRaf !== null) {
+      cancelAnimationFrame(pourRaf);
+      pourRaf = null;
+    }
+    if (prepTimer !== null) {
+      clearTimeout(prepTimer);
+      prepTimer = null;
+    }
+    toggle(coneWater, false);
+    coneWater.style.transition = '';
+    coneWater.style.opacity = '';
+    drop.setAttribute('class', 'drop');
+    if (state === 'pouring') {
+      state = 'idle';
+      water = pourFrom;
+      renderWater();
+    }
+  }
+
+  function stopAuto() {
+    clearAutoTimers();
+    setAutoUi(false);
+  }
+
+  function resetAll() {
+    stopAuto();
+    cancelPour();
+    state = 'idle';
+    poured = 0;
+    water = 0;
+    renderWater();
+    render();
+  }
+
+  function playAuto() {
+    if (autoPlaying) {
+      stopAuto();
+      cancelPour();
+      render();
+      return;
+    }
+    resetAll();
+    setAutoUi(true);
+    autoTimers.push(setTimeout(pourOnce, 450));
+  }
+
+  actionBtn.addEventListener('click', function () {
+    stopAuto();
+    if (state === 'done') {
+      resetAll();
+    } else {
+      pourOnce();
+    }
+  });
+
+  resetBtn.addEventListener('click', resetAll);
+  autoBtn.addEventListener('click', playAuto);
+
+  renderWater();
+  render();
+})();
+</script>
+</body>
+</html>
