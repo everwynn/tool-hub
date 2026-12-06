@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>鸡兔同笼 · 图解数学</title>
+<style>
+  :root {
+    --bg: #f1f5f9;
+    --card: #ffffff;
+    --ink: #0f172a;
+    --muted: #64748b;
+    --line: #e2e8f0;
+    --soft: #f8fafc;
+    --chip: #e2e8f0;
+    --brand: #2563eb;
+    --brand-ink: #1d4ed8;
+    --board: #eff6ff;
+    --leg: #b45309;
+    --ok: #047857;
+    --ok-bg: #ecfdf5;
+    --ok-line: #a7f3d0;
+    --danger: #ef4444;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #020617;
+      --card: #0f172a;
+      --ink: #e2e8f0;
+      --muted: #94a3b8;
+      --line: #1e293b;
+      --soft: #111c31;
+      --chip: #1e293b;
+      --brand: #3b82f6;
+      --brand-ink: #93c5fd;
+      --board: #0b1220;
+      --leg: #fbbf24;
+      --ok: #6ee7b7;
+      --ok-bg: #052e2b;
+      --ok-line: #065f46;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px 14px 48px;
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.65 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .card {
+    max-width: 760px;
+    margin: 0 auto;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    padding: 22px;
+    box-shadow: 0 12px 34px -20px rgba(15, 23, 42, .3);
+  }
+  .tag {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .02em;
+    color: #fff;
+    background: var(--brand);
+    padding: 3px 10px;
+    border-radius: 999px;
+  }
+  h1 { font-size: 24px; line-height: 1.3; margin: 10px 0 6px; }
+  .q { margin: 0 0 16px; color: var(--muted); font-size: 15px; }
+
+  .stage {
+    background: var(--board);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 4px;
+    overflow: hidden;
+  }
+  svg { display: block; width: 100%; height: auto; }
+  /* SVG 元素不识别 HTML 的 hidden 属性，需要显式落地为 display:none */
+  svg [hidden] { display: none; }
+
+  .animal { transform-box: fill-box; transform-origin: center; }
+  .animal .mystery { fill: var(--card); stroke: var(--muted); stroke-width: 1.6; stroke-dasharray: 4 4; }
+  .animal .qmark { font-size: 20px; font-weight: 600; fill: var(--muted); }
+  .animal .emoji { font-size: 38px; }
+  .animal .leg { stroke: var(--leg); stroke-width: 2.6; stroke-linecap: round; transition: opacity .45s, transform .45s; }
+  .animal[data-kind="mystery"] .emoji,
+  .animal[data-kind="mystery"] .legs { display: none; }
+  .animal[data-kind="chicken"] .mystery,
+  .animal[data-kind="chicken"] .qmark,
+  .animal[data-kind="chicken"] .rleg { display: none; }
+  .animal[data-kind="rabbit"] .mystery,
+  .animal[data-kind="rabbit"] .qmark,
+  .animal[data-kind="rabbit"] .cleg { display: none; }
+  .animal.pop { animation: pop .4s ease; }
+
+  /* 抬脚法：被抬起的脚变淡上移，地上的脚（全是兔子的）变绿强调 */
+  .stage.lifted .animal .leg[data-ground="0"] { opacity: .15; transform: translateY(-10px); }
+  .stage.lifted .animal .leg[data-ground="1"] { stroke: var(--ok); }
+  .ground { stroke: var(--line); stroke-width: 2; }
+  .ok-text { fill: var(--ok); }
+
+  .stats {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    padding: 9px 8px 5px;
+  }
+  .stat {
+    font-size: 13px;
+    color: var(--muted);
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 3px 11px;
+  }
+  .stat b { color: var(--ink); font-variant-numeric: tabular-nums; }
+  .stat.done { color: var(--ok); border-color: var(--ok-line); background: var(--ok-bg); }
+  .stat.done b { color: var(--ok); }
+
+  .stepper { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 2px; }
+  .step {
+    font-size: 12px;
+    padding: 3px 11px;
+    border-radius: 999px;
+    background: var(--chip);
+    color: var(--muted);
+    transition: background .25s, color .25s;
+  }
+  .step.on { background: var(--brand); color: #fff; }
+
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin: 12px 0 2px; }
+  button {
+    appearance: none;
+    border: 0;
+    border-radius: 999px;
+    background: var(--brand);
+    color: #fff;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    padding: 10px 20px;
+    cursor: pointer;
+    transition: background .2s, transform .1s;
+  }
+  button:hover { background: var(--brand-ink); }
+  button:active { transform: scale(.97); }
+  button.ghost {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--line);
+    padding: 9px 16px;
+    font-weight: 500;
+  }
+  button.ghost:hover { color: var(--ink); background: var(--soft); }
+  button.ghost.playing { color: var(--danger); border-color: var(--danger); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.ghost:disabled:hover { color: var(--muted); background: transparent; }
+
+  .line {
+    min-height: 52px;
+    margin: 12px 0 0;
+    padding: 12px 14px;
+    background: var(--soft);
+    border-left: 3px solid var(--brand);
+    border-radius: 10px;
+    font-size: 15px;
+    transition: color .2s;
+  }
+
+  .result {
+    margin-top: 14px;
+    padding: 16px 18px;
+    border-radius: 14px;
+    background: var(--ok-bg);
+    border: 1px solid var(--ok-line);
+    animation: pop .35s ease both;
+  }
+  @keyframes pop {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
+  .result-k { font-size: 12px; font-weight: 700; letter-spacing: .14em; color: var(--ok); }
+  .formula { margin: 6px 0 2px; font-size: 19px; font-weight: 700; }
+  .calc { margin: 0; color: var(--muted); font-size: 15px; font-variant-numeric: tabular-nums; }
+  .note { margin: 8px 0 0; font-size: 14px; color: var(--ok); }
+  .hint { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+
+  .foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 16px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .foot button { padding: 6px 13px; font-size: 13px; }
+
+  @media (max-width: 520px) {
+    .card { padding: 16px; border-radius: 16px; }
+    h1 { font-size: 20px; }
+    .controls { gap: 10px; }
+  }
+</style>
+</head>
+<body>
+<main class="card">
+  <header>
+    <span class="tag">四~五年级 · 鸡兔同笼</span>
+    <h1>鸡兔同笼</h1>
+    <p class="q">8 个头、26 只脚，鸡和兔各几只？先假设，再一只只换。</p>
+  </header>
+
+  <section class="stage" id="stage" aria-label="鸡兔同笼假设法演示">
+    <svg id="board" viewBox="0 0 640 200" role="img" aria-label="8 只动物排成一排，假设全是鸡后逐只换成兔，脚数从 16 增加到 26">
+      <g id="animals"></g>
+      <line class="ground" x1="36" y1="140" x2="604" y2="140"></line>
+      <text id="liftNote" class="ok-text" x="320" y="174" text-anchor="middle" font-size="13" font-weight="600" hidden>地上剩的 10 只脚，全是兔子的</text>
+    </svg>
+    <div class="stats" aria-live="polite">
+      <span class="stat">头 <b>8</b> 个</span>
+      <span class="stat">脚 <b id="feetNow">?</b> 只</span>
+      <span class="stat" id="gapStat">目标 26 只</span>
+    </div>
+  </section>
+
+  <div class="stepper" aria-hidden="true">
+    <span class="step on" id="step1">1 假设</span>
+    <span class="step" id="step2">2 换兔</span>
+    <span class="step" id="step3">3 结论</span>
+  </div>
+
+  <section class="controls">
+    <button id="action" type="button">🐔 假设全是鸡</button>
+    <button id="lift" class="ghost" type="button" disabled>🦵 抬脚法</button>
+    <button id="auto" class="ghost" type="button">▶ 自动演示</button>
+  </section>
+
+  <p class="line" id="line" aria-live="polite">8 个头、26 只脚。先大胆假设：如果 8 只全是鸡，会有几只脚？</p>
+
+  <section class="result" id="result" hidden>
+    <div class="result-k">结论</div>
+    <p class="formula">兔 = （总脚数 − 头数 × 2）÷ 2</p>
+    <p class="calc">(26 − 8 × 2) ÷ 2 = 5（只兔）</p>
+    <p class="note">鸡：8 − 5 = 3（只）。兔 5 只、鸡 3 只。</p>
+    <p class="hint">口诀：假设全是鸡，多出来的脚除以 2，就是兔的只数。易错：每换一只兔只多 2 只脚。</p>
+  </section>
+
+  <footer class="foot">
+    <span>图解数学 · 卡片 3 / 5</span>
+    <button class="ghost" id="reset" type="button">↺ 重置</button>
+  </footer>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  var NS = 'http://www.w3.org/2000/svg';
+  var COUNT = 8;
+  var FEET_TOTAL = 26;
+  var RABBIT_TARGET = 5;
+
+  var state = 'mystery';        /* mystery | changing | solved */
+  var rabbitCount = 0;
+  var lifted = false;
+  var autoTimers = [];
+  var autoPlaying = false;
+
+  var stageEl = document.getElementById('stage');
+  var animalsGroup = document.getElementById('animals');
+  var liftNote = document.getElementById('liftNote');
+  var feetNow = document.getElementById('feetNow');
+  var gapStat = document.getElementById('gapStat');
+  var actionBtn = document.getElementById('action');
+  var liftBtn = document.getElementById('lift');
+  var autoBtn = document.getElementById('auto');
+  var resetBtn = document.getElementById('reset');
+  var lineEl = document.getElementById('line');
+  var resultEl = document.getElementById('result');
+  var step1 = document.getElementById('step1');
+  var step2 = document.getElementById('step2');
+  var step3 = document.getElementById('step3');
+  var slots = [];
+
+  function el(name, attrs) {
+    var node = document.createElementNS(NS, name);
+    for (var key in attrs) {
+      if (Object.prototype.hasOwnProperty.call(attrs, key)) {
+        node.setAttribute(key, attrs[key]);
+      }
+    }
+    return node;
+  }
+
+  function build() {
+    for (var i = 0; i < COUNT; i++) {
+      var cx = 68 + i * 72;
+      var g = el('g', { 'class': 'animal', 'data-kind': 'mystery' });
+      var cir = el('circle', { 'class': 'mystery', cx: cx, cy: 96, r: 20 });
+      var q = el('text', { 'class': 'qmark', x: cx, y: 104, 'text-anchor': 'middle' });
+      q.textContent = '?';
+      var em = el('text', { 'class': 'emoji', x: cx, y: 108, 'text-anchor': 'middle' });
+      em.textContent = '🐔';
+
+      var legs = el('g', { 'class': 'legs' });
+      var chickenX = [-7, 7];
+      for (var c = 0; c < chickenX.length; c++) {
+        legs.appendChild(el('line', {
+          'class': 'leg cleg', 'data-ground': '0',
+          x1: cx + chickenX[c], y1: 116, x2: cx + chickenX[c], y2: 140
+        }));
+      }
+      var rabbitX = [-12, -4, 4, 12];
+      for (var r = 0; r < rabbitX.length; r++) {
+        legs.appendChild(el('line', {
+          'class': 'leg rleg', 'data-ground': r < 2 ? '0' : '1',
+          x1: cx + rabbitX[r], y1: 116, x2: cx + rabbitX[r], y2: 140
+        }));
+      }
+
+      g.appendChild(cir);
+      g.appendChild(q);
+      g.appendChild(em);
+      g.appendChild(legs);
+      animalsGroup.appendChild(g);
+      slots.push({ g: g, emoji: em, kind: 'mystery' });
+    }
+  }
+
+  function toggle(node, visible) {
+    /* SVG 元素没有 hidden IDL 属性，必须显式操作 attribute */
+    if (visible) {
+      node.removeAttribute('hidden');
+    } else {
+      node.setAttribute('hidden', '');
+    }
+  }
+
+  function setKind(index, kind) {
+    var slot = slots[index];
+    if (slot.kind === kind) { return; }
+    slot.kind = kind;
+    slot.g.setAttribute('data-kind', kind);
+    if (kind === 'chicken') { slot.emoji.textContent = '🐔'; }
+    if (kind === 'rabbit') { slot.emoji.textContent = '🐰'; }
+    if (kind !== 'mystery') {
+      slot.g.style.animation = 'none';
+      void slot.g.getBoundingClientRect();
+      slot.g.style.animation = '';
+      slot.g.classList.remove('pop');
+      void slot.g.getBoundingClientRect();
+      slot.g.classList.add('pop');
+    }
+  }
+
+  function applyKinds() {
+    for (var i = 0; i < COUNT; i++) {
+      if (state === 'mystery') {
+        setKind(i, 'mystery');
+      } else {
+        setKind(i, i >= COUNT - rabbitCount ? 'rabbit' : 'chicken');
+      }
+    }
+  }
+
+  function feetCount() {
+    return 2 * (COUNT - rabbitCount) + 4 * rabbitCount;
+  }
+
+  function setStep(n) {
+    step1.className = 'step' + (n === 1 ? ' on' : '');
+    step2.className = 'step' + (n === 2 ? ' on' : '');
+    step3.className = 'step' + (n === 3 ? ' on' : '');
+  }
+
+  function setLine(text) {
+    lineEl.textContent = text;
+  }
+
+  function lineForState() {
+    if (state === 'mystery') {
+      return '8 个头、26 只脚。先大胆假设：如果 8 只全是鸡，会有几只脚？';
+    }
+    if (state === 'solved') {
+      return lifted
+        ? '每只都抬起 2 只脚：抬起 8 × 2 = 16 只，地上剩 26 − 16 = 10 只——全是兔子的，10 ÷ 2 = 5 只兔。'
+        : '还差 10 只脚，每换一只兔多 2 只：10 ÷ 2 = 5 只兔，8 − 5 = 3 只鸡。';
+    }
+    if (rabbitCount === 0) {
+      return '假设全是鸡：8 × 2 = 16 只脚。题目要 26 只，还差 10 只——差在哪？';
+    }
+    return '换上一只兔，脚多 2 只：现在 ' + rabbitCount + ' 只兔、' + (COUNT - rabbitCount)
+      + ' 只鸡，共 ' + feetCount() + ' 只脚，还差 ' + (FEET_TOTAL - feetCount()) + ' 只。';
+  }
+
+  function render() {
+    var feet = feetCount();
+
+    if (state === 'mystery') {
+      feetNow.textContent = '?';
+      gapStat.textContent = '目标 26 只';
+      gapStat.className = 'stat';
+    } else if (lifted) {
+      feetNow.textContent = String(feet);
+      gapStat.textContent = '地上剩 10 只';
+      gapStat.className = 'stat done';
+    } else {
+      feetNow.textContent = String(feet);
+      gapStat.textContent = feet === FEET_TOTAL ? '正好 26 只' : '还差 ' + (FEET_TOTAL - feet) + ' 只';
+      gapStat.className = 'stat' + (feet === FEET_TOTAL ? ' done' : '');
+    }
+
+    actionBtn.textContent = state === 'mystery'
+      ? '🐔 假设全是鸡'
+      : (state === 'solved' ? '↺ 再看一遍' : '🐰 换一只兔');
+
+    liftBtn.disabled = state !== 'solved';
+    liftBtn.textContent = lifted ? '🦵 放下脚' : '🦵 抬脚法';
+
+    stageEl.className = 'stage' + (lifted ? ' lifted' : '');
+    toggle(liftNote, lifted);
+    resultEl.hidden = state !== 'solved';
+
+    setStep(state === 'mystery' ? 1 : (state === 'solved' ? 3 : 2));
+    setLine(lineForState());
+  }
+
+  function startAssumption() {
+    state = 'changing';
+    rabbitCount = 0;
+    lifted = false;
+    applyKinds();
+    render();
+  }
+
+  function swapOne() {
+    if (state !== 'changing' || rabbitCount >= RABBIT_TARGET) { return; }
+    rabbitCount++;
+    if (rabbitCount >= RABBIT_TARGET) { state = 'solved'; }
+    applyKinds();
+    render();
+  }
+
+  function clearAutoTimers() {
+    for (var i = 0; i < autoTimers.length; i++) {
+      clearTimeout(autoTimers[i]);
+    }
+    autoTimers = [];
+  }
+
+  function setAutoUi(playing) {
+    autoPlaying = playing;
+    autoBtn.textContent = playing ? '■ 停止播放' : '▶ 自动演示';
+    autoBtn.className = 'ghost' + (playing ? ' playing' : '');
+  }
+
+  function stopAuto() {
+    clearAutoTimers();
+    setAutoUi(false);
+  }
+
+  function playAuto() {
+    if (autoPlaying) {
+      stopAuto();
+      return;
+    }
+    resetAll();
+    setAutoUi(true);
+    autoTimers.push(setTimeout(startAssumption, 500));
+    for (var i = 1; i <= RABBIT_TARGET; i++) {
+      autoTimers.push(setTimeout(swapOne, 500 + i * 800));
+    }
+    autoTimers.push(setTimeout(function () {
+      clearAutoTimers();
+      setAutoUi(false);
+    }, 500 + RABBIT_TARGET * 800 + 1600));
+  }
+
+  function resetAll() {
+    stopAuto();
+    state = 'mystery';
+    rabbitCount = 0;
+    lifted = false;
+    applyKinds();
+    render();
+  }
+
+  actionBtn.addEventListener('click', function () {
+    stopAuto();
+    if (state === 'mystery') {
+      startAssumption();
+    } else if (state === 'changing') {
+      swapOne();
+    } else {
+      resetAll();
+    }
+  });
+
+  liftBtn.addEventListener('click', function () {
+    stopAuto();
+    if (state !== 'solved') { return; }
+    lifted = !lifted;
+    render();
+  });
+
+  resetBtn.addEventListener('click', resetAll);
+  autoBtn.addEventListener('click', playAuto);
+
+  build();
+  applyKinds();
+  render();
+})();
+</script>
+</body>
+</html>

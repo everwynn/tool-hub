@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>圆面积 · 图解数学</title>
+<style>
+  :root {
+    --bg: #f1f5f9;
+    --card: #ffffff;
+    --ink: #0f172a;
+    --muted: #64748b;
+    --line: #e2e8f0;
+    --soft: #f8fafc;
+    --chip: #e2e8f0;
+    --brand: #2563eb;
+    --brand-ink: #1d4ed8;
+    --board: #eff6ff;
+    --rest: #dbeafe;
+    --piece-b: #93c5fd;
+    --rest-line: #2563eb;
+    --ok: #047857;
+    --ok-bg: #ecfdf5;
+    --ok-line: #a7f3d0;
+    --danger: #ef4444;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #020617;
+      --card: #0f172a;
+      --ink: #e2e8f0;
+      --muted: #94a3b8;
+      --line: #1e293b;
+      --soft: #111c31;
+      --chip: #1e293b;
+      --brand: #3b82f6;
+      --brand-ink: #93c5fd;
+      --board: #0b1220;
+      --rest: #1e3a8a;
+      --piece-b: #1d4ed8;
+      --rest-line: #60a5fa;
+      --ok: #6ee7b7;
+      --ok-bg: #052e2b;
+      --ok-line: #065f46;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px 14px 48px;
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.65 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .card {
+    max-width: 760px;
+    margin: 0 auto;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    padding: 22px;
+    box-shadow: 0 12px 34px -20px rgba(15, 23, 42, .3);
+  }
+  .tag {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .02em;
+    color: #fff;
+    background: var(--brand);
+    padding: 3px 10px;
+    border-radius: 999px;
+  }
+  h1 { font-size: 24px; line-height: 1.3; margin: 10px 0 6px; }
+  .q { margin: 0 0 16px; color: var(--muted); font-size: 15px; }
+
+  .stage {
+    background: var(--board);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 4px;
+    overflow: hidden;
+  }
+  svg { display: block; width: 100%; height: auto; }
+  /* SVG 元素不识别 HTML 的 hidden 属性，需要显式落地为 display:none */
+  svg [hidden] { display: none; }
+
+  .sector { stroke: var(--rest-line); stroke-width: 1.2; }
+  .sector.a { fill: var(--rest); }
+  .sector.b { fill: var(--piece-b); }
+  .dim-line, .dim-tick { stroke: var(--muted); stroke-width: 1.5; }
+  .dim-text { font-size: 13px; font-weight: 600; fill: var(--muted); }
+  .radius-line { stroke: var(--brand); stroke-width: 2; stroke-dasharray: 5 4; }
+  .radius-text { font-size: 16px; font-weight: 700; fill: var(--brand); }
+
+  .stats {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    padding: 9px 8px 5px;
+  }
+  .stat {
+    font-size: 13px;
+    color: var(--muted);
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 3px 11px;
+  }
+  .stat b { color: var(--ink); font-variant-numeric: tabular-nums; }
+  .stat.done { color: var(--ok); border-color: var(--ok-line); background: var(--ok-bg); }
+  .stat.done b { color: var(--ok); }
+
+  .stepper { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 2px; }
+  .step {
+    font-size: 12px;
+    padding: 3px 11px;
+    border-radius: 999px;
+    background: var(--chip);
+    color: var(--muted);
+    transition: background .25s, color .25s;
+  }
+  .step.on { background: var(--brand); color: #fff; }
+
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 12px 0 2px; }
+  button {
+    appearance: none;
+    border: 0;
+    border-radius: 999px;
+    background: var(--brand);
+    color: #fff;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    padding: 10px 20px;
+    cursor: pointer;
+    transition: background .2s, transform .1s;
+  }
+  button:hover { background: var(--brand-ink); }
+  button:active { transform: scale(.97); }
+  button.ghost {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--line);
+    padding: 9px 16px;
+    font-weight: 500;
+  }
+  button.ghost:hover { color: var(--ink); background: var(--soft); }
+  button.ghost.playing { color: var(--danger); border-color: var(--danger); }
+
+  .seg {
+    display: inline-flex;
+    gap: 2px;
+    padding: 3px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--soft);
+  }
+  .seg button {
+    border-radius: 999px;
+    padding: 5px 11px;
+    font-size: 13px;
+    font-weight: 500;
+    background: transparent;
+    color: var(--muted);
+  }
+  .seg button:hover { background: var(--chip); color: var(--ink); }
+  .seg button.on { background: var(--brand); color: #fff; }
+  .seg button.on:hover { background: var(--brand-ink); }
+
+  .line {
+    min-height: 52px;
+    margin: 12px 0 0;
+    padding: 12px 14px;
+    background: var(--soft);
+    border-left: 3px solid var(--brand);
+    border-radius: 10px;
+    font-size: 15px;
+    transition: color .2s;
+  }
+
+  .result {
+    margin-top: 14px;
+    padding: 16px 18px;
+    border-radius: 14px;
+    background: var(--ok-bg);
+    border: 1px solid var(--ok-line);
+    animation: pop .35s ease both;
+  }
+  @keyframes pop {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
+  .result-k { font-size: 12px; font-weight: 700; letter-spacing: .14em; color: var(--ok); }
+  .formula { margin: 6px 0 2px; font-size: 19px; font-weight: 700; }
+  .calc { margin: 0; color: var(--muted); font-size: 15px; font-variant-numeric: tabular-nums; }
+  .note { margin: 8px 0 0; font-size: 14px; color: var(--ok); }
+  .hint { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+
+  .foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 16px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .foot button { padding: 6px 13px; font-size: 13px; }
+
+  @media (max-width: 520px) {
+    .card { padding: 16px; border-radius: 16px; }
+    h1 { font-size: 20px; }
+    .controls { gap: 9px; }
+  }
+</style>
+</head>
+<body>
+<main class="card">
+  <header>
+    <span class="tag">六年级上 · 圆的面积</span>
+    <h1>圆面积</h1>
+    <p class="q">半径 1 分米的圆，面积是多少？剪成小扇形拼一拼就知道了。</p>
+  </header>
+
+  <section class="stage" aria-label="圆剪拼成长方形的面积演示">
+    <svg id="board" viewBox="0 0 640 340" role="img" aria-label="把圆平均分成 8、16、32、64 个小扇形，一上一下拼成近似长方形">
+      <g id="pieces"></g>
+      <g id="radiusHint">
+        <line class="radius-line" x1="320" y1="172" x2="426" y2="172"></line>
+        <text class="radius-text" x="373" y="164" text-anchor="middle">r</text>
+      </g>
+      <g id="dims" hidden>
+        <line id="dimL" class="dim-line"></line>
+        <line id="dimLt1" class="dim-tick"></line>
+        <line id="dimLt2" class="dim-tick"></line>
+        <text id="dimLabel" class="dim-text" text-anchor="middle">长 ≈ πr（半个圆周）</text>
+        <line id="dimH" class="dim-line"></line>
+        <line id="dimHt1" class="dim-tick"></line>
+        <line id="dimHt2" class="dim-tick"></line>
+        <text id="dimLabelH" class="dim-text" text-anchor="middle">宽 = r</text>
+      </g>
+    </svg>
+    <div class="stats" aria-live="polite">
+      <span class="stat">已分 <b id="partsNow">8</b> 份</span>
+      <span class="stat">每份圆心角 <b id="angleNow">45°</b></span>
+      <span class="stat" id="shapeStat">拼成 <b id="shapeNow">圆形</b></span>
+    </div>
+  </section>
+
+  <div class="stepper" aria-hidden="true">
+    <span class="step on" id="step1">1 剪开</span>
+    <span class="step" id="step2">2 拼合</span>
+    <span class="step" id="step3">3 结论</span>
+  </div>
+
+  <section class="controls">
+    <button id="action" type="button">✂ 剪开拼起来</button>
+    <button id="auto" class="ghost" type="button">▶ 自动演示</button>
+    <div class="seg" role="group" aria-label="分成几份">
+      <button id="part8" class="on" type="button">8 份</button>
+      <button id="part16" type="button">16 份</button>
+      <button id="part32" type="button">32 份</button>
+      <button id="part64" type="button">64 份</button>
+    </div>
+  </section>
+
+  <p class="line" id="line" aria-live="polite">把圆平均分成 8 份，每份是一个小扇形。点「剪开拼起来」试试。</p>
+
+  <section class="result" id="result" hidden>
+    <div class="result-k">结论</div>
+    <p class="formula">圆的面积 = 圆周率 × 半径 × 半径</p>
+    <p class="calc" id="calc">S = πr² = 3.14 × 1 × 1 = 3.14（平方分米）</p>
+    <p class="note" id="note">长 ≈ 半个圆周 = πr（3.14 分米），宽 = r（1 分米），面积 = πr × r = πr²。</p>
+    <p class="hint">口诀：圆面积，π 乘 r 再乘 r。易错：r² 表示 r × r，不是 2r。</p>
+  </section>
+
+  <footer class="foot">
+    <span>图解数学 · 卡片 5 / 5</span>
+    <button class="ghost" id="reset" type="button">↺ 重置</button>
+  </footer>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  var NS = 'http://www.w3.org/2000/svg';
+  var CX = 320, CY = 172, R = 106;   /* 圆心、扇形半径（像素） */
+  var MORPH_MS = 1000;
+
+  var state = 'circle';   /* circle | rect */
+  var partsN = 8;         /* 8 | 16 | 32 | 64 */
+  var parts = [];         /* [{ k, g }] */
+  var morphing = false;
+  var rafId = null;
+  var autoTimers = [];
+  var autoPlaying = false;
+
+  var piecesEl = document.getElementById('pieces');
+  var radiusHint = document.getElementById('radiusHint');
+  var dimsEl = document.getElementById('dims');
+  var dimL = document.getElementById('dimL');
+  var dimLt1 = document.getElementById('dimLt1');
+  var dimLt2 = document.getElementById('dimLt2');
+  var dimLabel = document.getElementById('dimLabel');
+  var dimH = document.getElementById('dimH');
+  var dimHt1 = document.getElementById('dimHt1');
+  var dimHt2 = document.getElementById('dimHt2');
+  var dimLabelH = document.getElementById('dimLabelH');
+  var partsNow = document.getElementById('partsNow');
+  var angleNow = document.getElementById('angleNow');
+  var shapeStat = document.getElementById('shapeStat');
+  var shapeNow = document.getElementById('shapeNow');
+  var actionBtn = document.getElementById('action');
+  var autoBtn = document.getElementById('auto');
+  var resetBtn = document.getElementById('reset');
+  var lineEl = document.getElementById('line');
+  var resultEl = document.getElementById('result');
+  var step1 = document.getElementById('step1');
+  var step2 = document.getElementById('step2');
+  var step3 = document.getElementById('step3');
+  var partBtns = [
+    { n: 8, el: document.getElementById('part8') },
+    { n: 16, el: document.getElementById('part16') },
+    { n: 32, el: document.getElementById('part32') },
+    { n: 64, el: document.getElementById('part64') }
+  ];
+
+  function el(name, attrs) {
+    var node = document.createElementNS(NS, name);
+    for (var key in attrs) {
+      if (Object.prototype.hasOwnProperty.call(attrs, key)) {
+        node.setAttribute(key, attrs[key]);
+      }
+    }
+    return node;
+  }
+
+  function f(v) {
+    return Math.round(v * 100) / 100;
+  }
+
+  /* SVG 元素没有 hidden IDL 属性，必须显式增删 attribute */
+  function toggle(node, visible) {
+    if (visible) {
+      node.removeAttribute('hidden');
+    } else {
+      node.setAttribute('hidden', '');
+    }
+  }
+
+  function normDeg(d) {
+    d = d % 360;
+    if (d < 0) { d += 360; }
+    return d;
+  }
+
+  /* 旋转取最短路径，避免扇形绕大圈 */
+  function shortestDelta(from, to) {
+    var d = (to - from) % 360;
+    if (d > 180) { d -= 360; }
+    if (d < -180) { d += 360; }
+    return d;
+  }
+
+  function easeInOut(p) {
+    return p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+  }
+
+  /* 局部扇形：顶点在原点，角平分线朝上（-y），张角 deg 度 */
+  function sectorPath(deg) {
+    var half = deg / 2 * Math.PI / 180;
+    var x1 = -R * Math.sin(half), y1 = -R * Math.cos(half);
+    var x2 = R * Math.sin(half), y2 = -R * Math.cos(half);
+    return 'M0,0 L' + f(x1) + ',' + f(y1)
+      + ' A' + R + ',' + R + ' 0 0 1 ' + f(x2) + ',' + f(y2) + ' Z';
+  }
+
+  /* 每个扇形在两种状态下的位置：圆中 / 锯齿条中 */
+  function geomFor(k, mode) {
+    var theta = 2 * Math.PI / partsN;
+    if (mode === 'circle') {
+      return {
+        x: CX,
+        y: CY,
+        deg: normDeg((k + 0.5) * (360 / partsN) + 90)
+      };
+    }
+    var d = R * Math.tan(theta / 2);
+    var x0 = CX - (partsN - 1) * d / 2;
+    if (k < partsN / 2) {
+      return { x: x0 + k * 2 * d, y: CY + R / 2, deg: 0 };
+    }
+    var j = k - partsN / 2;
+    return { x: x0 + (2 * j + 1) * d, y: CY - R / 2, deg: 180 };
+  }
+
+  function placeAll(mode) {
+    for (var i = 0; i < parts.length; i++) {
+      var geo = geomFor(parts[i].k, mode);
+      parts[i].g.setAttribute('transform',
+        'translate(' + f(geo.x) + ',' + f(geo.y) + ') rotate(' + f(geo.deg) + ')');
+    }
+  }
+
+  function rebuild() {
+    while (piecesEl.firstChild) {
+      piecesEl.removeChild(piecesEl.firstChild);
+    }
+    parts = [];
+    var path = sectorPath(360 / partsN);
+    for (var k = 0; k < partsN; k++) {
+      var g = el('g', {});
+      g.appendChild(el('path', { d: path, 'class': 'sector ' + (k % 2 === 0 ? 'a' : 'b') }));
+      piecesEl.appendChild(g);
+      parts.push({ k: k, g: g });
+    }
+    placeAll(state);
+    if (state === 'rect') { updateDims(); }
+  }
+
+  /* 矩形状态下尺寸标注跟随拼图宽度 */
+  function updateDims() {
+    var d = R * Math.tan(Math.PI / partsN);
+    var half = (partsN - 1) * d / 2 + R * Math.sin(Math.PI / partsN);
+    var left = CX - half, right = CX + half;
+    var yTop = CY - R / 2, yBot = CY + R / 2;
+    var yDim = yTop - 28;
+
+    dimL.setAttribute('x1', f(left));
+    dimL.setAttribute('x2', f(right));
+    dimL.setAttribute('y1', yDim);
+    dimL.setAttribute('y2', yDim);
+    dimLt1.setAttribute('x1', f(left));
+    dimLt1.setAttribute('x2', f(left));
+    dimLt1.setAttribute('y1', yDim - 6);
+    dimLt1.setAttribute('y2', yDim + 6);
+    dimLt2.setAttribute('x1', f(right));
+    dimLt2.setAttribute('x2', f(right));
+    dimLt2.setAttribute('y1', yDim - 6);
+    dimLt2.setAttribute('y2', yDim + 6);
+    dimLabel.setAttribute('x', CX);
+    dimLabel.setAttribute('y', yDim - 10);
+
+    var xDim = left - 24;
+    dimH.setAttribute('x1', f(xDim));
+    dimH.setAttribute('x2', f(xDim));
+    dimH.setAttribute('y1', yTop);
+    dimH.setAttribute('y2', yBot);
+    dimHt1.setAttribute('x1', f(xDim - 6));
+    dimHt1.setAttribute('x2', f(xDim + 6));
+    dimHt1.setAttribute('y1', yTop);
+    dimHt1.setAttribute('y2', yTop);
+    dimHt2.setAttribute('x1', f(xDim - 6));
+    dimHt2.setAttribute('x2', f(xDim + 6));
+    dimHt2.setAttribute('y1', yBot);
+    dimHt2.setAttribute('y2', yBot);
+    dimLabelH.setAttribute('x', f(xDim - 10));
+    dimLabelH.setAttribute('y', CY);
+    dimLabelH.setAttribute('transform', 'rotate(-90 ' + f(xDim - 10) + ' ' + CY + ')');
+  }
+
+  function angleText() {
+    return (Math.round(360 / partsN * 10) / 10) + '°';
+  }
+
+  function lineForState() {
+    if (morphing) {
+      return '正在把 ' + partsN + ' 个小扇形一上一下拼起来……';
+    }
+    if (state === 'circle') {
+      return '把圆平均分成 ' + partsN + ' 份，每份是一个小扇形。点「剪开拼起来」试试。';
+    }
+    if (partsN < 64) {
+      return partsN + ' 份拼成的图形边缘还是波浪形；份数越多，波浪越平，越接近长方形。';
+    }
+    return '64 份时，扇形细得几乎看不出弧——拼成的图形非常接近长方形了！';
+  }
+
+  function setStep(n) {
+    step1.className = 'step' + (n === 1 ? ' on' : '');
+    step2.className = 'step' + (n === 2 ? ' on' : '');
+    step3.className = 'step' + (n === 3 ? ' on' : '');
+  }
+
+  function render() {
+    partsNow.textContent = String(partsN);
+    angleNow.textContent = angleText();
+    shapeNow.textContent = state === 'rect' ? '近似长方形' : '圆形';
+    shapeStat.className = 'stat' + (state === 'rect' ? ' done' : '');
+
+    for (var i = 0; i < partBtns.length; i++) {
+      partBtns[i].el.className = partBtns[i].n === partsN ? 'on' : '';
+    }
+
+    actionBtn.textContent = state === 'circle' ? '✂ 剪开拼起来' : '⭕ 变回圆形';
+    toggle(radiusHint, state === 'circle');
+    toggle(dimsEl, state === 'rect');
+    resultEl.hidden = state !== 'rect';
+
+    setStep(morphing ? 2 : (state === 'rect' ? 3 : 1));
+    lineEl.textContent = lineForState();
+  }
+
+  function finishMorph(target) {
+    state = target;
+    morphing = false;
+    placeAll(target);
+    if (target === 'rect') { updateDims(); }
+    render();
+  }
+
+  function morphTo(target) {
+    if (morphing || target === state) { return; }
+    morphing = true;
+    var items = [];
+    for (var i = 0; i < parts.length; i++) {
+      var a = geomFor(parts[i].k, state);
+      var b = geomFor(parts[i].k, target);
+      items.push({
+        g: parts[i].g,
+        ax: a.x, ay: a.y,
+        bx: b.x, by: b.y,
+        ad: a.deg,
+        dd: shortestDelta(a.deg, b.deg)
+      });
+    }
+    render();
+
+    var t0 = null;
+    function step(t) {
+      if (t0 === null) { t0 = t; }
+      var p = Math.min((t - t0) / MORPH_MS, 1);
+      var e = easeInOut(p);
+      for (var j = 0; j < items.length; j++) {
+        var it = items[j];
+        it.g.setAttribute('transform',
+          'translate(' + f(it.ax + (it.bx - it.ax) * e) + ',' + f(it.ay + (it.by - it.ay) * e) + ')'
+          + ' rotate(' + f(it.ad + it.dd * e) + ')');
+      }
+      if (p < 1) {
+        rafId = requestAnimationFrame(step);
+      } else {
+        rafId = null;
+        finishMorph(target);
+      }
+    }
+    rafId = requestAnimationFrame(step);
+  }
+
+  function setParts(n) {
+    if (morphing || n === partsN) { return; }
+    partsN = n;
+    rebuild();
+    render();
+  }
+
+  function clearAutoTimers() {
+    for (var i = 0; i < autoTimers.length; i++) {
+      clearTimeout(autoTimers[i]);
+    }
+    autoTimers = [];
+  }
+
+  function setAutoUi(playing) {
+    autoPlaying = playing;
+    autoBtn.textContent = playing ? '■ 停止播放' : '▶ 自动演示';
+    autoBtn.className = 'ghost' + (playing ? ' playing' : '');
+  }
+
+  function stopAuto() {
+    clearAutoTimers();
+    setAutoUi(false);
+  }
+
+  function resetAll() {
+    stopAuto();
+    if (rafId !== null) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+    morphing = false;
+    state = 'circle';
+    partsN = 8;
+    rebuild();
+    render();
+  }
+
+  function playAuto() {
+    if (autoPlaying) {
+      stopAuto();
+      return;
+    }
+    resetAll();
+    setAutoUi(true);
+    autoTimers.push(setTimeout(function () {
+      morphTo('rect');
+      autoTimers.push(setTimeout(function () { setParts(16); }, 1600));
+      autoTimers.push(setTimeout(function () { setParts(32); }, 2800));
+      autoTimers.push(setTimeout(function () { setParts(64); }, 4000));
+      autoTimers.push(setTimeout(function () {
+        clearAutoTimers();
+        setAutoUi(false);
+      }, 5400));
+    }, 400));
+  }
+
+  actionBtn.addEventListener('click', function () {
+    stopAuto();
+    if (morphing) { return; }
+    morphTo(state === 'circle' ? 'rect' : 'circle');
+  });
+
+  for (var i = 0; i < partBtns.length; i++) {
+    (function (item) {
+      item.el.addEventListener('click', function () {
+        stopAuto();
+        setParts(item.n);
+      });
+    })(partBtns[i]);
+  }
+
+  resetBtn.addEventListener('click', resetAll);
+  autoBtn.addEventListener('click', playAuto);
+
+  rebuild();
+  render();
+})();
+</script>
+</body>
+</html>

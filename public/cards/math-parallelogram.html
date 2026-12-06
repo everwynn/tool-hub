@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>平行四边形的面积 · 图解数学</title>
+<style>
+  :root {
+    --bg: #f1f5f9;
+    --card: #ffffff;
+    --ink: #0f172a;
+    --muted: #64748b;
+    --line: #e2e8f0;
+    --soft: #f8fafc;
+    --chip: #e2e8f0;
+    --brand: #2563eb;
+    --brand-ink: #1d4ed8;
+    --board: #eff6ff;
+    --rest: #dbeafe;
+    --rest-line: #2563eb;
+    --tri: #fde68a;
+    --tri-line: #d97706;
+    --ok: #047857;
+    --ok-bg: #ecfdf5;
+    --ok-line: #a7f3d0;
+    --danger: #ef4444;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #020617;
+      --card: #0f172a;
+      --ink: #e2e8f0;
+      --muted: #94a3b8;
+      --line: #1e293b;
+      --soft: #111c31;
+      --chip: #1e293b;
+      --brand: #3b82f6;
+      --brand-ink: #93c5fd;
+      --board: #0b1220;
+      --rest: #1e3a8a;
+      --rest-line: #60a5fa;
+      --tri: #78350f;
+      --tri-line: #fbbf24;
+      --ok: #6ee7b7;
+      --ok-bg: #052e2b;
+      --ok-line: #065f46;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px 14px 48px;
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.65 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .card {
+    max-width: 760px;
+    margin: 0 auto;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    padding: 22px;
+    box-shadow: 0 12px 34px -20px rgba(15, 23, 42, .3);
+  }
+  .tag {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .02em;
+    color: #fff;
+    background: var(--brand);
+    padding: 3px 10px;
+    border-radius: 999px;
+  }
+  h1 { font-size: 24px; line-height: 1.3; margin: 10px 0 6px; }
+  .q { margin: 0 0 16px; color: var(--muted); font-size: 15px; }
+
+  .stage {
+    background: var(--board);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 4px;
+    overflow: hidden;
+  }
+  svg { display: block; width: 100%; height: auto; }
+  /* SVG 元素不识别 HTML 的 hidden 属性，需要显式落地为 display:none */
+  svg [hidden] { display: none; }
+
+  .shape-rest { fill: var(--rest); stroke: var(--rest-line); stroke-width: 2.5; stroke-linejoin: round; }
+  .shape-tri { fill: var(--tri); stroke: var(--tri-line); stroke-width: 2.5; stroke-linejoin: round; }
+  #triGroup { transition: transform .85s cubic-bezier(.4, 0, .2, 1); }
+  .height-line { stroke: var(--danger); stroke-width: 2; stroke-dasharray: 6 5; fill: none; }
+  .right-angle { stroke: var(--danger); stroke-width: 1.6; fill: none; }
+  .outline { fill: none; stroke: #10b981; stroke-width: 2.5; stroke-dasharray: 8 6; }
+  .tag-text { font-size: 13px; font-weight: 600; fill: var(--ink); }
+  .muted-text { fill: var(--muted); font-weight: 500; }
+  .ok-text { fill: var(--ok); }
+
+  .stepper { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 2px; }
+  .step {
+    font-size: 12px;
+    padding: 3px 11px;
+    border-radius: 999px;
+    background: var(--chip);
+    color: var(--muted);
+    transition: background .25s, color .25s;
+  }
+  .step.on { background: var(--brand); color: #fff; }
+
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin: 12px 0 2px; }
+  button {
+    appearance: none;
+    border: 0;
+    border-radius: 999px;
+    background: var(--brand);
+    color: #fff;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    padding: 10px 20px;
+    cursor: pointer;
+    transition: background .2s, transform .1s;
+  }
+  button:hover { background: var(--brand-ink); }
+  button:active { transform: scale(.97); }
+  button.ghost {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--line);
+    padding: 9px 16px;
+    font-weight: 500;
+  }
+  button.ghost:hover { color: var(--ink); background: var(--soft); }
+  button.ghost.playing { color: var(--danger); border-color: var(--danger); }
+
+  .skew {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--muted);
+    padding: 7px 12px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--soft);
+  }
+  .skew input { width: 110px; accent-color: var(--brand); margin: 0; }
+  .skew output { font-variant-numeric: tabular-nums; color: var(--ink); font-weight: 600; min-width: 44px; }
+  .skew.disabled { opacity: .45; }
+
+  .line {
+    min-height: 52px;
+    margin: 12px 0 0;
+    padding: 12px 14px;
+    background: var(--soft);
+    border-left: 3px solid var(--brand);
+    border-radius: 10px;
+    font-size: 15px;
+    transition: color .2s;
+  }
+
+  .result {
+    margin-top: 14px;
+    padding: 16px 18px;
+    border-radius: 14px;
+    background: var(--ok-bg);
+    border: 1px solid var(--ok-line);
+    animation: pop .35s ease both;
+  }
+  @keyframes pop {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
+  .result-k { font-size: 12px; font-weight: 700; letter-spacing: .14em; color: var(--ok); }
+  .formula { margin: 6px 0 2px; font-size: 19px; font-weight: 700; }
+  .calc { margin: 0; color: var(--muted); font-size: 15px; font-variant-numeric: tabular-nums; }
+  .note { margin: 8px 0 0; font-size: 14px; color: var(--ok); }
+
+  .foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 16px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .foot button { padding: 6px 13px; font-size: 13px; }
+
+  @media (max-width: 520px) {
+    .card { padding: 16px; border-radius: 16px; }
+    h1 { font-size: 20px; }
+    .controls { gap: 10px; }
+  }
+</style>
+</head>
+<body>
+<main class="card">
+  <header>
+    <span class="tag">五年级上 · 多边形的面积</span>
+    <h1>平行四边形的面积</h1>
+    <p class="q">它是「底 × 高」，还是「底 × 邻边」？先把它变个形。</p>
+  </header>
+
+  <section class="stage" aria-label="平行四边形剪拼演示">
+    <svg id="board" viewBox="0 0 640 320" role="img" aria-label="平行四边形沿高剪开后平移拼成长方形">
+      <g id="wholeGroup">
+        <polygon id="polyWhole" class="shape-rest"></polygon>
+        <line id="heightLine" class="height-line"></line>
+        <polyline id="rightAngle" class="right-angle"></polyline>
+        <text id="labelHeight" class="tag-text" text-anchor="end">高 4cm</text>
+      </g>
+      <g id="cutGroup" hidden>
+        <polygon id="polyRest" class="shape-rest"></polygon>
+        <g id="triGroup">
+          <polygon id="polyTri" class="shape-tri"></polygon>
+        </g>
+      </g>
+      <rect id="outline" class="outline" hidden></rect>
+      <text id="labelBase" class="tag-text" text-anchor="middle">底 6cm</text>
+      <text id="labelSide" class="tag-text muted-text" text-anchor="end">邻边 5.0cm</text>
+      <text id="labelJoin" class="tag-text ok-text" text-anchor="middle" hidden>面积 24cm²，一点没变</text>
+    </svg>
+  </section>
+
+  <div class="stepper" aria-hidden="true">
+    <span class="step on" id="step1">1 剪开</span>
+    <span class="step" id="step2">2 拼合</span>
+    <span class="step" id="step3">3 看结论</span>
+  </div>
+
+  <section class="controls">
+    <button id="action" type="button">✂ 沿高剪开</button>
+    <button id="auto" class="ghost" type="button">▶ 自动演示</button>
+    <label class="skew" id="skewWrap">倾斜
+      <input id="skew" type="range" min="30" max="140" step="1" value="120" aria-label="调整倾斜程度">
+      <output id="skewVal">5.0cm</output>
+    </label>
+  </section>
+
+  <p class="line" id="line" aria-live="polite">这是一个平行四边形，底 6cm、高 4cm。先别急着背公式——我们把它变个形。</p>
+
+  <section class="result" id="result" hidden>
+    <div class="result-k">结论</div>
+    <p class="formula">平行四边形的面积 = 底 × 高</p>
+    <p class="calc">6 × 4 = 24（cm²）</p>
+    <p class="note">口诀：底乘高，不是底乘斜边。</p>
+  </section>
+
+  <footer class="foot">
+    <span>图解数学 · 卡片 1 / 5</span>
+    <button class="ghost" id="reset" type="button">↺ 重置</button>
+  </footer>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  var SCALE = 40;          /* 1cm = 40px */
+  var X0 = 120, Y0 = 260;  /* 底边左端点 */
+  var W = 240, H = 160;    /* 底 6cm，高 4cm */
+  var DX_MIN = 30, DX_MAX = 140, DX_DEFAULT = 120;
+
+  var dx = DX_DEFAULT;
+  var state = 'whole';     /* whole | cut | joined */
+
+  var polyWhole = document.getElementById('polyWhole');
+  var polyRest = document.getElementById('polyRest');
+  var polyTri = document.getElementById('polyTri');
+  var wholeGroup = document.getElementById('wholeGroup');
+  var cutGroup = document.getElementById('cutGroup');
+  var triGroup = document.getElementById('triGroup');
+  var heightLine = document.getElementById('heightLine');
+  var rightAngle = document.getElementById('rightAngle');
+  var labelHeight = document.getElementById('labelHeight');
+  var labelBase = document.getElementById('labelBase');
+  var labelSide = document.getElementById('labelSide');
+  var labelJoin = document.getElementById('labelJoin');
+  var outline = document.getElementById('outline');
+  var actionBtn = document.getElementById('action');
+  var skewInput = document.getElementById('skew');
+  var skewWrap = document.getElementById('skewWrap');
+  var skewVal = document.getElementById('skewVal');
+  var lineEl = document.getElementById('line');
+  var resultEl = document.getElementById('result');
+  var step1 = document.getElementById('step1');
+  var step2 = document.getElementById('step2');
+  var step3 = document.getElementById('step3');
+  var resetBtn = document.getElementById('reset');
+  var autoBtn = document.getElementById('auto');
+  var autoTimers = [];
+  var autoPlaying = false;
+
+  function pointsStr(list) {
+    var parts = [];
+    for (var i = 0; i < list.length; i++) {
+      parts.push(list[i][0] + ',' + list[i][1]);
+    }
+    return parts.join(' ');
+  }
+
+  function sideLength() {
+    return Math.sqrt(dx * dx + H * H) / SCALE;
+  }
+
+  function render() {
+    var ax = X0, ay = Y0;
+    var bx = X0 + W, by = Y0;
+    var cx = X0 + W + dx, cy = Y0 - H;
+    var ddx = X0 + dx, ddy = Y0 - H;
+    var ex = X0 + dx, ey = Y0;
+
+    polyWhole.setAttribute('points', pointsStr([[ax, ay], [bx, by], [cx, cy], [ddx, ddy]]));
+    polyRest.setAttribute('points', pointsStr([[ex, ey], [bx, by], [cx, cy], [ddx, ddy]]));
+    polyTri.setAttribute('points', pointsStr([[ax, ay], [ddx, ddy], [ex, ey]]));
+
+    heightLine.setAttribute('x1', ex);
+    heightLine.setAttribute('y1', ey);
+    heightLine.setAttribute('x2', ddx);
+    heightLine.setAttribute('y2', ddy);
+
+    rightAngle.setAttribute('points',
+      (ex + 11) + ',' + ey + ' ' + (ex + 11) + ',' + (ey - 11) + ' ' + ex + ',' + (ey - 11));
+
+    labelHeight.setAttribute('x', ex - 9);
+    labelHeight.setAttribute('y', (Y0 - H / 2) + 4);
+
+    labelBase.setAttribute('x', state === 'joined' ? (X0 + dx + W / 2) : (X0 + W / 2));
+    labelBase.setAttribute('y', Y0 + 27);
+
+    labelSide.setAttribute('x', (ax + ddx) / 2 - 10);
+    labelSide.setAttribute('y', (ay + ddy) / 2 + 4);
+
+    outline.setAttribute('x', X0 + dx - 5);
+    outline.setAttribute('y', Y0 - H - 5);
+    outline.setAttribute('width', W + 10);
+    outline.setAttribute('height', H + 10);
+
+    labelJoin.setAttribute('x', X0 + dx + W / 2);
+    labelJoin.setAttribute('y', Y0 - H - 16);
+
+    skewVal.textContent = sideLength().toFixed(1) + 'cm';
+  }
+
+  function setStep(n) {
+    step1.className = 'step' + (n === 1 ? ' on' : '');
+    step2.className = 'step' + (n === 2 ? ' on' : '');
+    step3.className = 'step' + (n === 3 ? ' on' : '');
+  }
+
+  function setLine(text) {
+    lineEl.textContent = text;
+  }
+
+  function toggle(el, visible) {
+    /* SVG 元素没有 hidden IDL 属性，必须显式操作 attribute */
+    if (visible) {
+      el.removeAttribute('hidden');
+    } else {
+      el.setAttribute('hidden', '');
+    }
+  }
+
+  function setState(next) {
+    state = next;
+    toggle(wholeGroup, state === 'whole');
+    toggle(cutGroup, state !== 'whole');
+    toggle(outline, state === 'joined');
+    toggle(labelJoin, state === 'joined');
+    toggle(labelSide, state !== 'joined');
+
+    if (state === 'cut') {
+      triGroup.style.transform = 'translate(-8px, 0px)';
+    } else if (state === 'joined') {
+      triGroup.style.transform = 'translate(240px, 0px)';
+    } else {
+      triGroup.style.transform = 'none';
+    }
+
+    skewInput.disabled = state !== 'whole';
+    skewWrap.className = 'skew' + (state !== 'whole' ? ' disabled' : '');
+
+    if (state === 'whole') {
+      actionBtn.textContent = '✂ 沿高剪开';
+      setStep(1);
+      setLine('这是一个平行四边形，底 6cm、高 4cm。先别急着背公式——我们把它变个形。');
+      resultEl.hidden = true;
+    } else if (state === 'cut') {
+      actionBtn.textContent = '拼一拼 →';
+      setStep(2);
+      setLine('沿着一条高剪开，得到一个三角形和剩下的图形。');
+    } else {
+      actionBtn.textContent = '↺ 再看一遍';
+      setStep(3);
+      setLine('把三角形平移到右边，拼成了长方形，面积一点没变。长就是原来的底，宽就是原来的高。');
+      resultEl.hidden = false;
+    }
+
+    render();
+  }
+
+  function clearAutoTimers() {
+    for (var i = 0; i < autoTimers.length; i++) {
+      clearTimeout(autoTimers[i]);
+    }
+    autoTimers = [];
+  }
+
+  function setAutoUi(playing) {
+    autoPlaying = playing;
+    autoBtn.textContent = playing ? '■ 停止播放' : '▶ 自动演示';
+    autoBtn.className = 'ghost' + (playing ? ' playing' : '');
+  }
+
+  function stopAuto() {
+    if (!autoPlaying) { return; }
+    clearAutoTimers();
+    setAutoUi(false);
+  }
+
+  function playAuto() {
+    if (autoPlaying) {
+      stopAuto();
+      return;
+    }
+    resetAll();
+    setAutoUi(true);
+    autoTimers.push(setTimeout(function () {
+      setState('cut');
+      autoTimers.push(setTimeout(function () {
+        setState('joined');
+        autoTimers.push(setTimeout(function () {
+          clearAutoTimers();
+          setAutoUi(false);
+        }, 1800));
+      }, 1900));
+    }, 650));
+  }
+
+  function resetAll() {
+    stopAuto();
+    dx = DX_DEFAULT;
+    skewInput.value = String(DX_DEFAULT);
+    triGroup.style.transition = 'none';
+    setState('whole');
+    /* 强制回流后再恢复过渡，避免重置时三角形从右侧飞回 */
+    void triGroup.getBoundingClientRect();
+    triGroup.style.transition = '';
+  }
+
+  actionBtn.addEventListener('click', function () {
+    stopAuto();
+    if (state === 'whole') {
+      setState('cut');
+    } else if (state === 'cut') {
+      setState('joined');
+    } else {
+      resetAll();
+    }
+  });
+
+  skewInput.addEventListener('input', function () {
+    stopAuto();
+    if (state !== 'whole') { return; }
+    dx = Number(skewInput.value);
+    render();
+    setLine('斜边是 ' + sideLength().toFixed(1) + 'cm。底 × 邻边会跟着变大，可图形的面积始终是 24cm²——所以不是底 × 邻边。');
+  });
+
+  resetBtn.addEventListener('click', resetAll);
+  autoBtn.addEventListener('click', playAuto);
+
+  setState('whole');
+})();
+</script>
+</body>
+</html>

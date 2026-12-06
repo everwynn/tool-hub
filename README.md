@@ -27,6 +27,7 @@ ToolHub 提供日常开发中高频使用的纯前端工具，原为 TechHub 站
 | `/` | 工具箱首页：居中搜索框 + 常用工具快捷行 + 7 大分类总览（锚点 `#tool-catalog`）+ 按分类分组的全量列表，无分页 |
 | `/tools/{slug}/` | 单个工具页，底部 `PageShareBar` 提供返回目录与分享入口 |
 | `/tools/` | 原「全部工具」列表页已下线，仅保留跳转页兼容老链接，自动跳转首页 `#tool-catalog` |
+| `/cards/` | HTML 卡片目录：工具卡片与图解数学分组展示，页内 iframe 预览 + 下载 / 新窗口打开 |
 
 首页快捷键：`/` 或 `Ctrl/⌘ + K` 聚焦搜索；点击分类卡即筛选并定位到分组列表。
 
@@ -36,6 +37,17 @@ ToolHub 提供日常开发中高频使用的纯前端工具，原为 TechHub 站
 - 加密分享：AES-256-GCM + PBKDF2 加密目标路径，密文放入 `/share#v=1&d=...`
 
 share-map 由 `scripts/generate-share-map.js` 在 prebuild 阶段生成，**已有 token 稳定复用**（重新构建不会使已分享链接失效）。
+
+## HTML 卡片
+
+`/cards/` 收录单文件 HTML 卡片：功能、样式、脚本全部内联在一个 HTML 文件里，零外部请求、`file://` 可离线打开、可单独下载。卡片分两组：
+
+- **工具卡片**（10 张）：日历表、时间戳转换、转盘、秒表计时、书签整理、记账本、习惯打卡、猜成语、诗文默写、倒数日
+- **图解数学**（5 张）：平行四边形面积、相遇问题、鸡兔同笼、分数除法、圆面积——每张按「问题 → 操作 → 结论 → 口诀/易错点」四段式组织，支持手动操作与「▶ 自动演示」双模式，手动操作会自动中断播放
+
+卡片文件在 `public/cards/{slug}.html`，目录页在 `src/pages/cards/index.astro`，元数据维护在 `src/data/cards.ts`（`cards` 数组 + `cardCategories` 分组，`category: 'tool' | 'learn'`）。
+
+新增卡片只需两步：把单文件 HTML 放进 `public/cards/`，在 `cards.ts` 注册一条记录（`slug` 与文件名一致）。
 
 ## 技术栈
 
@@ -51,7 +63,9 @@ share-map 由 `scripts/generate-share-map.js` 在 prebuild 阶段生成，**已�
 /
 ├── .github/workflows/
 │   └── deploy.yml       # GitHub Pages 自动部署
-├── public/              # 静态资源（favicon 等）
+├── public/
+│   ├── cards/           # 单文件 HTML 卡片（10 工具卡 + 5 图解数学）
+│   └── ...              # favicon 等静态资源
 ├── scripts/
 │   └── generate-share-map.js  # 生成分享 token 映射（prebuild）
 ├── src/
@@ -60,12 +74,14 @@ share-map 由 `scripts/generate-share-map.js` 在 prebuild 阶段生成，**已�
 │   │   └── ...          # Header/Footer/VisitCounter/分享组件
 │   ├── data/
 │   │   ├── tools.ts     # 工具数据源（37 工具 + 7 分类 + 常用排序）
+│   │   ├── cards.ts     # HTML 卡片数据源（15 张卡 + 2 个分组）
 │   │   └── share-map.json     # 分享 token 映射（自动生成）
 │   ├── integrations/
 │   │   └── fixBaseLinks.mjs   # 构建后为静态链接补 /tool-hub/ 前缀
 │   ├── pages/
 │   │   ├── index.astro  # 工具箱首页（搜索 / 分类总览 / 分组全量展示）
 │   │   ├── tools/       # 37 个工具页 + 列表页跳转（老链接兼容）
+│   │   ├── cards/       # HTML 卡片目录页（列表 + iframe 预览）
 │   │   ├── s/           # 公开分享短链
 │   │   └── share.astro  # 加密分享页
 │   └── layouts/ styles/

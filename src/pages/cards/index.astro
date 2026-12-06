@@ -1,6 +1,6 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import { cards, cardCount } from '../../data/cards';
+import { cards, cardCount, cardCategories } from '../../data/cards';
 
 const BASE = import.meta.env.BASE_URL;
 const initial = cards[0];
@@ -8,7 +8,7 @@ const initial = cards[0];
 
 <BaseLayout
   title="HTML 卡片 - ToolHub"
-  description={`${cardCount} 个可下载的单文件 HTML 小工具：日历表、记账本、习惯打卡、猜成语、诗文默写、倒数日等。零依赖、离线可用，下载后用任意浏览器打开`}
+  description={`${cardCount} 个可下载的单文件 HTML 卡片：日历表、记账本、习惯打卡、猜成语、诗文默写、倒数日、图解数学等。零依赖、离线可用，下载后用任意浏览器打开`}
 >
   <article class="max-w-5xl mx-auto px-6 py-10">
     <header class="mb-8">
@@ -23,27 +23,44 @@ const initial = cards[0];
       </p>
     </header>
 
-    <!-- 卡片选择列表（极窄屏单列保证名称完整，≥360px 两列，桌面三列） -->
-    <nav aria-label="选择卡片" class="grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-3 gap-2.5 md:gap-3">
-      {cards.map((card) => (
-        <a
-          href={`#${card.slug}`}
-          data-slug={card.slug}
-          aria-current={card === initial ? 'true' : undefined}
-          class:list={[
-            'card-pick group flex items-center gap-3 p-3 rounded-xl border border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900/40 hover:border-accent/40 dark:hover:border-accent/40 transition-colors',
-            { 'is-active': card === initial },
-          ]}
-        >
-          <span class="flex-none w-9 h-9 flex items-center justify-center rounded-lg bg-gray-50 dark:bg-slate-800 text-lg" aria-hidden="true">
-            {card.icon}
-          </span>
-          <span class="min-w-0">
-            <span class="block text-sm font-semibold text-gray-900 dark:text-white truncate">{card.name}</span>
-            <span class="block mt-0.5 text-xs text-gray-500 dark:text-slate-400 truncate">{card.desc}</span>
-          </span>
-        </a>
-      ))}
+    <!-- 卡片选择列表：按分组展示（极窄屏单列保证名称完整，≥360px 两列，桌面三列） -->
+    <nav aria-label="选择卡片" class="space-y-7">
+      {cardCategories.map((cat) => {
+        const items = cards.filter((card) => card.category === cat.id);
+        if (!items.length) return null;
+        return (
+          <section>
+            <div class="mb-2.5">
+              <h2 class="text-sm font-semibold text-gray-800 dark:text-slate-200">
+                {cat.name}
+                <span class="ml-1.5 text-xs font-normal text-gray-400 dark:text-slate-500">{items.length} 张</span>
+              </h2>
+              <p class="mt-0.5 text-xs text-gray-400 dark:text-slate-500">{cat.desc}</p>
+            </div>
+            <div class="grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-3 gap-2.5 md:gap-3">
+              {items.map((card) => (
+                <a
+                  href={`#${card.slug}`}
+                  data-slug={card.slug}
+                  aria-current={card === initial ? 'true' : undefined}
+                  class:list={[
+                    'card-pick group flex items-center gap-3 p-3 rounded-xl border border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900/40 hover:border-accent/40 dark:hover:border-accent/40 transition-colors',
+                    { 'is-active': card === initial },
+                  ]}
+                >
+                  <span class="flex-none w-9 h-9 flex items-center justify-center rounded-lg bg-gray-50 dark:bg-slate-800 text-lg" aria-hidden="true">
+                    {card.icon}
+                  </span>
+                  <span class="min-w-0">
+                    <span class="block text-sm font-semibold text-gray-900 dark:text-white truncate">{card.name}</span>
+                    <span class="block mt-0.5 text-xs text-gray-500 dark:text-slate-400 truncate">{card.desc}</span>
+                  </span>
+                </a>
+              ))}
+            </div>
+          </section>
+        );
+      })}
     </nav>
 
     <!-- 选中卡片的详情（单份，随选择切换） -->

@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>相遇问题 · 图解数学</title>
+<style>
+  :root {
+    --bg: #f1f5f9;
+    --card: #ffffff;
+    --ink: #0f172a;
+    --muted: #64748b;
+    --line: #e2e8f0;
+    --soft: #f8fafc;
+    --chip: #e2e8f0;
+    --brand: #2563eb;
+    --brand-ink: #1d4ed8;
+    --board: #eff6ff;
+    --hong: #f59e0b;
+    --hong-line: #d97706;
+    --hong-ink: #78350f;
+    --ok: #047857;
+    --ok-bg: #ecfdf5;
+    --ok-line: #a7f3d0;
+    --danger: #ef4444;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #020617;
+      --card: #0f172a;
+      --ink: #e2e8f0;
+      --muted: #94a3b8;
+      --line: #1e293b;
+      --soft: #111c31;
+      --chip: #1e293b;
+      --brand: #3b82f6;
+      --brand-ink: #93c5fd;
+      --board: #0b1220;
+      --hong: #fbbf24;
+      --hong-line: #fbbf24;
+      --hong-ink: #451a03;
+      --ok: #6ee7b7;
+      --ok-bg: #052e2b;
+      --ok-line: #065f46;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px 14px 48px;
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.65 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .card {
+    max-width: 760px;
+    margin: 0 auto;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    padding: 22px;
+    box-shadow: 0 12px 34px -20px rgba(15, 23, 42, .3);
+  }
+  .tag {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .02em;
+    color: #fff;
+    background: var(--brand);
+    padding: 3px 10px;
+    border-radius: 999px;
+  }
+  h1 { font-size: 24px; line-height: 1.3; margin: 10px 0 6px; }
+  .q { margin: 0 0 16px; color: var(--muted); font-size: 15px; }
+
+  .stage {
+    background: var(--board);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 4px;
+    overflow: hidden;
+  }
+  svg { display: block; width: 100%; height: auto; }
+  /* SVG 元素不识别 HTML 的 hidden 属性，需要显式落地为 display:none */
+  svg [hidden] { display: none; }
+
+  .road { stroke: var(--line); stroke-width: 8; stroke-linecap: round; }
+  .road-end { fill: var(--muted); opacity: .45; }
+  .person-line { stroke-width: 2; }
+  .line-ming { stroke: var(--brand); }
+  .line-hong { stroke: var(--hong-line); }
+  .chip-ming { fill: var(--brand); }
+  .chip-hong { fill: var(--hong); }
+  .chip-text { font-size: 12.5px; font-weight: 600; fill: #fff; }
+  .chip-text.hong { fill: var(--hong-ink); }
+  .dot-ming { fill: var(--brand); stroke: var(--card); stroke-width: 2; }
+  .dot-hong { fill: var(--hong-line); stroke: var(--card); stroke-width: 2; }
+  .dist-bar, .dist-tick { stroke: var(--muted); stroke-width: 1.5; }
+  .tag-text { font-size: 13px; font-weight: 600; fill: var(--ink); }
+  .muted-text { fill: var(--muted); font-weight: 500; }
+  .ok-text { fill: var(--ok); }
+  .ghost-dot { fill: none; stroke: var(--muted); stroke-width: 2; stroke-dasharray: 3 3; }
+  .meet-line { stroke: #10b981; stroke-width: 2; stroke-dasharray: 6 5; }
+  .meet-dot { fill: #10b981; stroke: var(--card); stroke-width: 2; }
+
+  .stepper { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 2px; }
+  .step {
+    font-size: 12px;
+    padding: 3px 11px;
+    border-radius: 999px;
+    background: var(--chip);
+    color: var(--muted);
+    transition: background .25s, color .25s;
+  }
+  .step.on { background: var(--brand); color: #fff; }
+
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin: 12px 0 2px; }
+  button {
+    appearance: none;
+    border: 0;
+    border-radius: 999px;
+    background: var(--brand);
+    color: #fff;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    padding: 10px 20px;
+    cursor: pointer;
+    transition: background .2s, transform .1s;
+  }
+  button:hover { background: var(--brand-ink); }
+  button:active { transform: scale(.97); }
+  button.ghost {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--line);
+    padding: 9px 16px;
+    font-weight: 500;
+  }
+  button.ghost:hover { color: var(--ink); background: var(--soft); }
+  button.ghost.playing { color: var(--danger); border-color: var(--danger); }
+
+  .adjust {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--muted);
+    padding: 7px 12px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--soft);
+  }
+  .adjust input { width: 104px; accent-color: var(--brand); margin: 0; }
+  .adjust output { font-variant-numeric: tabular-nums; color: var(--ink); font-weight: 600; min-width: 44px; }
+  .adjust.disabled { opacity: .45; }
+
+  .line {
+    min-height: 52px;
+    margin: 12px 0 0;
+    padding: 12px 14px;
+    background: var(--soft);
+    border-left: 3px solid var(--brand);
+    border-radius: 10px;
+    font-size: 15px;
+    transition: color .2s;
+  }
+
+  .result {
+    margin-top: 14px;
+    padding: 16px 18px;
+    border-radius: 14px;
+    background: var(--ok-bg);
+    border: 1px solid var(--ok-line);
+    animation: pop .35s ease both;
+  }
+  @keyframes pop {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
+  .result-k { font-size: 12px; font-weight: 700; letter-spacing: .14em; color: var(--ok); }
+  .formula { margin: 6px 0 2px; font-size: 19px; font-weight: 700; }
+  .calc { margin: 0; color: var(--muted); font-size: 15px; font-variant-numeric: tabular-nums; }
+  .note { margin: 8px 0 0; font-size: 14px; color: var(--ok); }
+  .hint { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+
+  .foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 16px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .foot button { padding: 6px 13px; font-size: 13px; }
+
+  @media (max-width: 520px) {
+    .card { padding: 16px; border-radius: 16px; }
+    h1 { font-size: 20px; }
+    .controls { gap: 10px; }
+  }
+</style>
+</head>
+<body>
+<main class="card">
+  <header>
+    <span class="tag">四~五年级 · 行程问题</span>
+    <h1>相遇问题</h1>
+    <p class="q">相距 300 米，小明 2m/s、小红 3m/s 相向而行，几秒相遇？</p>
+  </header>
+
+  <section class="stage" aria-label="相遇问题演示">
+    <svg id="board" viewBox="0 0 640 340" role="img" aria-label="小明和小红从两端相向而行，在相遇点汇合">
+      <g id="distGroup">
+        <line id="distBar" class="dist-bar"></line>
+        <line id="tickL" class="dist-tick"></line>
+        <line id="tickR" class="dist-tick"></line>
+        <text id="distText" class="tag-text" text-anchor="middle" y="86">相距 300 米</text>
+      </g>
+
+      <g id="flagGroup" hidden>
+        <line id="flagLine" class="meet-line"></line>
+        <circle id="meetDot" class="meet-dot" cy="200" r="6"></circle>
+        <text id="flagText" class="tag-text ok-text" text-anchor="middle" y="80">相遇点</text>
+      </g>
+
+      <line class="road" x1="80" y1="200" x2="560" y2="200"></line>
+      <circle class="road-end" cx="80" cy="200" r="4"></circle>
+      <circle class="road-end" cx="560" cy="200" r="4"></circle>
+
+      <g id="mingGroup">
+        <rect class="chip-ming" x="-40" y="130" width="80" height="26" rx="13"></rect>
+        <text id="mingLabel" class="chip-text" x="0" y="147" text-anchor="middle">小明 2m/s</text>
+        <line class="person-line line-ming" x1="0" y1="156" x2="0" y2="195"></line>
+        <circle class="dot-ming" cx="0" cy="200" r="5"></circle>
+      </g>
+
+      <g id="hongGroup">
+        <rect class="chip-hong" x="-40" y="214" width="80" height="26" rx="13"></rect>
+        <text id="hongLabel" class="chip-text hong" x="0" y="231" text-anchor="middle">小红 3m/s</text>
+        <line class="person-line line-hong" x1="0" y1="205" x2="0" y2="214"></line>
+        <circle class="dot-hong" cx="0" cy="200" r="5"></circle>
+      </g>
+
+      <g id="ghostGroup">
+        <circle id="ghostDot" class="ghost-dot" cy="200" r="6"></circle>
+        <text id="ghostText" class="muted-text" text-anchor="middle" y="262" font-size="12">预计相遇点</text>
+      </g>
+    </svg>
+  </section>
+
+  <div class="stepper" aria-hidden="true">
+    <span class="step on" id="step1">1 读题</span>
+    <span class="step" id="step2">2 同时走</span>
+    <span class="step" id="step3">3 相遇</span>
+  </div>
+
+  <section class="controls">
+    <button id="action" type="button">🚶 出发</button>
+    <button id="auto" class="ghost" type="button">▶ 自动演示</button>
+    <label class="adjust" id="speedWrap">小明速度
+      <input id="speed" type="range" min="1" max="4" step="1" value="2" aria-label="调整小明的速度">
+      <output id="speedVal">2m/s</output>
+    </label>
+  </section>
+
+  <p class="line" id="line" aria-live="polite">小明和小红相距 300 米，同时出发相向而行：小明每秒 2 米，小红每秒 3 米。几秒相遇？</p>
+
+  <section class="result" id="result" hidden>
+    <div class="result-k">结论</div>
+    <p class="formula">相遇时间 = 路程 ÷ 速度和</p>
+    <p class="calc" id="calc">300 ÷ (2 + 3) = 60（秒）</p>
+    <p class="note" id="note">60 秒后相遇，相遇点距小明出发 120 米。</p>
+    <p class="hint">口诀：相向而行用速度和。易错：别只用一个人的速度去除 300。</p>
+  </section>
+
+  <footer class="foot">
+    <span>图解数学 · 卡片 2 / 5</span>
+    <button class="ghost" id="reset" type="button">↺ 重置</button>
+  </footer>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  var XA = 80, XB = 560;        /* 全程左右端点（px） */
+  var Y = 200;                  /* 道路高度 */
+  var TOTAL = 300;              /* 总路程（米） */
+  var DIST = XB - XA;           /* 480px 表示 300 米 */
+  var SPEED_HONG = 3;
+  var RUNTIME = 5200;           /* 演示总时长（毫秒） */
+  var HOLD = 1500;              /* 相遇后结论停留时间 */
+
+  var state = 'idle';           /* idle | moving | paused | met */
+  var speedMing = 2;
+  var progress = 0;
+  var rafId = null, t0 = 0, baseP = 0, span = 0;
+  var autoTimers = [];
+  var autoPlaying = false;
+
+  var mingGroup = document.getElementById('mingGroup');
+  var hongGroup = document.getElementById('hongGroup');
+  var mingLabel = document.getElementById('mingLabel');
+  var hongLabel = document.getElementById('hongLabel');
+  var distGroup = document.getElementById('distGroup');
+  var distBar = document.getElementById('distBar');
+  var tickL = document.getElementById('tickL');
+  var tickR = document.getElementById('tickR');
+  var distText = document.getElementById('distText');
+  var flagGroup = document.getElementById('flagGroup');
+  var flagLine = document.getElementById('flagLine');
+  var meetDot = document.getElementById('meetDot');
+  var flagText = document.getElementById('flagText');
+  var ghostGroup = document.getElementById('ghostGroup');
+  var ghostDot = document.getElementById('ghostDot');
+  var ghostText = document.getElementById('ghostText');
+  var actionBtn = document.getElementById('action');
+  var autoBtn = document.getElementById('auto');
+  var speedInput = document.getElementById('speed');
+  var speedWrap = document.getElementById('speedWrap');
+  var speedVal = document.getElementById('speedVal');
+  var lineEl = document.getElementById('line');
+  var resultEl = document.getElementById('result');
+  var calcEl = document.getElementById('calc');
+  var noteEl = document.getElementById('note');
+  var step1 = document.getElementById('step1');
+  var step2 = document.getElementById('step2');
+  var step3 = document.getElementById('step3');
+  var resetBtn = document.getElementById('reset');
+
+  function fmt(n) {
+    if (Math.abs(n - Math.round(n)) < 0.05) { return String(Math.round(n)); }
+    return n.toFixed(1);
+  }
+
+  function meetFraction() {
+    return speedMing / (speedMing + SPEED_HONG);
+  }
+
+  function meetX() {
+    return XA + DIST * meetFraction();
+  }
+
+  function meetTime() {
+    return TOTAL / (speedMing + SPEED_HONG);
+  }
+
+  function meetFromStart() {
+    return TOTAL * meetFraction();
+  }
+
+  function toggle(el, visible) {
+    /* SVG 元素没有 hidden IDL 属性，必须显式操作 attribute */
+    if (visible) {
+      el.removeAttribute('hidden');
+    } else {
+      el.setAttribute('hidden', '');
+    }
+  }
+
+  /* 按进度摆放两人与距离标尺：p=0 在两端，p=1 在相遇点 */
+  function place(p) {
+    var f = meetFraction();
+    var mx = XA + DIST * f * p;
+    var hx = XB - DIST * (1 - f) * p;
+
+    mingGroup.setAttribute('transform', 'translate(' + mx + ',0)');
+    hongGroup.setAttribute('transform', 'translate(' + hx + ',0)');
+
+    distBar.setAttribute('x1', mx);
+    distBar.setAttribute('x2', hx);
+    distBar.setAttribute('y1', 100);
+    distBar.setAttribute('y2', 100);
+
+    tickL.setAttribute('x1', mx);
+    tickL.setAttribute('x2', mx);
+    tickL.setAttribute('y1', 92);
+    tickL.setAttribute('y2', 108);
+
+    tickR.setAttribute('x1', hx);
+    tickR.setAttribute('x2', hx);
+    tickR.setAttribute('y1', 92);
+    tickR.setAttribute('y2', 108);
+
+    distText.setAttribute('x', (mx + hx) / 2);
+    distText.textContent = p <= 0
+      ? '相距 ' + TOTAL + ' 米'
+      : '还剩 ' + Math.round(TOTAL * (1 - p)) + ' 米';
+  }
+
+  function renderGhost() {
+    var x = meetX();
+    ghostDot.setAttribute('cx', x);
+    ghostText.setAttribute('x', x);
+    ghostText.textContent = '预计在 ' + fmt(meetFromStart()) + ' 米处相遇';
+  }
+
+  function setStep(n) {
+    step1.className = 'step' + (n === 1 ? ' on' : '');
+    step2.className = 'step' + (n === 2 ? ' on' : '');
+    step3.className = 'step' + (n === 3 ? ' on' : '');
+  }
+
+  function setLine(text) {
+    lineEl.textContent = text;
+  }
+
+  function defaultLine() {
+    return '小明和小红相距 300 米，同时出发相向而行：小明每秒 ' + speedMing
+      + ' 米，小红每秒 3 米。几秒相遇？';
+  }
+
+  function movingLine() {
+    return '两人同时出发：每秒合走 ' + (speedMing + SPEED_HONG) + ' 米，距离一点点缩短。';
+  }
+
+  function pausedLine() {
+    return '先停一下：还剩 ' + Math.round(TOTAL * (1 - progress)) + ' 米。点「继续走」接着演示。';
+  }
+
+  function metLine() {
+    return '相遇了！两人每秒合走 ' + (speedMing + SPEED_HONG) + ' 米，300 ÷ '
+      + (speedMing + SPEED_HONG) + ' = ' + fmt(meetTime()) + ' 秒。';
+  }
+
+  function renderResult() {
+    calcEl.textContent = '300 ÷ (' + speedMing + ' + 3) = ' + fmt(meetTime()) + '（秒）';
+    noteEl.textContent = fmt(meetTime()) + ' 秒后相遇，相遇点距小明出发 '
+      + fmt(meetFromStart()) + ' 米。';
+  }
+
+  function setState(next) {
+    state = next;
+
+    toggle(flagGroup, next === 'met');
+    toggle(distGroup, next !== 'met');
+    toggle(ghostGroup, next === 'idle');
+
+    var locked = next !== 'idle';
+    speedInput.disabled = locked;
+    speedWrap.className = 'adjust' + (locked ? ' disabled' : '');
+    resultEl.hidden = next !== 'met';
+
+    if (next === 'idle') {
+      actionBtn.textContent = '🚶 出发';
+      setStep(1);
+      setLine(defaultLine());
+      mingLabel.textContent = '小明 ' + speedMing + 'm/s';
+      speedVal.textContent = speedMing + 'm/s';
+      place(0);
+      renderGhost();
+    } else if (next === 'moving') {
+      actionBtn.textContent = '⏸ 暂停';
+      setStep(2);
+      setLine(movingLine());
+    } else if (next === 'paused') {
+      actionBtn.textContent = '▶ 继续走';
+      setStep(2);
+      setLine(pausedLine());
+    } else {
+      actionBtn.textContent = '↺ 再看一遍';
+      setStep(3);
+      setLine(metLine());
+      place(1);
+      var mx = meetX();
+      flagLine.setAttribute('x1', mx);
+      flagLine.setAttribute('x2', mx);
+      flagLine.setAttribute('y1', 88);
+      flagLine.setAttribute('y2', Y);
+      meetDot.setAttribute('cx', mx);
+      flagText.setAttribute('x', mx);
+      flagText.textContent = '相遇点 · 距起点 ' + fmt(meetFromStart()) + ' 米';
+      renderResult();
+    }
+  }
+
+  function now() {
+    return (window.performance && performance.now) ? performance.now() : Date.now();
+  }
+
+  function cancelMove() {
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+  }
+
+  function tick(t) {
+    var p = baseP + ((t - t0) / span) * (1 - baseP);
+    if (p >= 1) {
+      progress = 1;
+      rafId = null;
+      place(1);
+      setState('met');
+      if (autoPlaying) {
+        autoTimers.push(setTimeout(function () {
+          clearAutoTimers();
+          setAutoUi(false);
+        }, HOLD));
+      }
+      return;
+    }
+    progress = p;
+    place(p);
+    rafId = requestAnimationFrame(tick);
+  }
+
+  function startMove() {
+    progress = 0;
+    t0 = now();
+    baseP = 0;
+    span = RUNTIME;
+    setState('moving');
+    rafId = requestAnimationFrame(tick);
+  }
+
+  function pauseMove() {
+    if (state !== 'moving') { return; }
+    cancelMove();
+    setState('paused');
+  }
+
+  function resumeMove() {
+    t0 = now();
+    baseP = progress;
+    span = Math.max(RUNTIME * (1 - progress), 300);
+    setState('moving');
+    rafId = requestAnimationFrame(tick);
+  }
+
+  function clearAutoTimers() {
+    for (var i = 0; i < autoTimers.length; i++) {
+      clearTimeout(autoTimers[i]);
+    }
+    autoTimers = [];
+  }
+
+  function setAutoUi(playing) {
+    autoPlaying = playing;
+    autoBtn.textContent = playing ? '■ 停止播放' : '▶ 自动演示';
+    autoBtn.className = 'ghost' + (playing ? ' playing' : '');
+  }
+
+  function stopAuto(freeze) {
+    clearAutoTimers();
+    if (freeze && state === 'moving') { pauseMove(); }
+    setAutoUi(false);
+  }
+
+  function playAuto() {
+    if (autoPlaying) {
+      stopAuto(true);
+      return;
+    }
+    resetAll();
+    setAutoUi(true);
+    autoTimers.push(setTimeout(startMove, 500));
+  }
+
+  function resetAll() {
+    cancelMove();
+    stopAuto(true);
+    speedMing = 2;
+    speedInput.value = '2';
+    progress = 0;
+    setState('idle');
+  }
+
+  actionBtn.addEventListener('click', function () {
+    stopAuto(false);
+    if (state === 'idle') {
+      startMove();
+    } else if (state === 'moving') {
+      pauseMove();
+    } else if (state === 'paused') {
+      resumeMove();
+    } else {
+      resetAll();
+    }
+  });
+
+  speedInput.addEventListener('input', function () {
+    stopAuto(true);
+    if (state !== 'idle') { return; }
+    speedMing = Number(speedInput.value);
+    speedVal.textContent = speedMing + 'm/s';
+    mingLabel.textContent = '小明 ' + speedMing + 'm/s';
+    renderGhost();
+    setLine(defaultLine());
+  });
+
+  resetBtn.addEventListener('click', resetAll);
+  autoBtn.addEventListener('click', playAuto);
+
+  setState('idle');
+})();
+</script>
+</body>
+</html>

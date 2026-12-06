@@ -29,3 +29,5 @@ Desktop.ini
 
 # jetbrains setting folder
 .idea/
+
+docs/**.md
