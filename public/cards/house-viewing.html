@@ -61,6 +61,16 @@
   .head { margin-bottom: 16px; }
   .head h1 { margin: 0; font-size: 19px; letter-spacing: .01em; }
   .head p { margin: 5px 0 0; font-size: 12px; color: var(--muted); }
+  .storageTip {
+    margin-top: 10px;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    padding: 8px 10px; border: 1px solid var(--warn-soft); border-radius: 10px;
+    background: var(--warn-soft); color: var(--warn);
+    font-size: 12px; line-height: 1.5;
+  }
+  .storageTip span { flex: 1 1 220px; }
+  .storageTip .btn { flex: none; height: 28px; padding: 0 10px; font-size: 12px; background: var(--surface); }
+  .storageTip .btn:disabled { opacity: .5; cursor: not-allowed; }
   .panel {
     background: var(--surface);
     border: 1px solid var(--border);
@@ -220,6 +230,10 @@
   <header class="head">
     <h1>看房记录</h1>
     <p>记录看过的小区 · 自动算房龄 · 横向对比 · 数据只存本机</p>
+    <div class="storageTip">
+      <span>数据只保存在本浏览器缓存，换浏览器或清缓存会丢失，建议定期备份。</span>
+      <button type="button" class="btn" id="quickExportBtn">导出备份</button>
+    </div>
   </header>
 
   <section class="panel collapsed" id="formPanel" aria-label="新增或编辑记录">
@@ -379,6 +393,7 @@
   var compareHint = document.getElementById('compareHint');
   var compareWrap = document.getElementById('compareWrap');
   var exportBtn = document.getElementById('exportBtn');
+  var quickExportBtn = document.getElementById('quickExportBtn');
   var importBtn = document.getElementById('importBtn');
   var importFile = document.getElementById('importFile');
   var clearBtn = document.getElementById('clearBtn');
@@ -1113,6 +1128,7 @@ function renderList() {
     rebuildCityOptions();
     renderList();
     renderCompare();
+    quickExportBtn.disabled = !items.length;
   }
 
   recordForm.addEventListener('submit', function (event) {
@@ -1212,7 +1228,9 @@ function renderList() {
     });
   }
 
-  exportBtn.addEventListener('click', function () {
+  quickExportBtn.addEventListener('click', function () { exportBtn.click(); });
+
+exportBtn.addEventListener('click', function () {
     if (!items.length) { setDataHint('还没有记录可导出'); return; }
     var payload = { version: 1, exportedAt: new Date().toISOString(), items: items };
     var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
