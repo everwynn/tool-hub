@@ -73,10 +73,16 @@
   .storageTip .btn:disabled { opacity: .5; cursor: not-allowed; }
   [hidden] { display: none !important; }
   .toast {
-    position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 60;
+    position: fixed; left: 50%; top: calc(12px + env(safe-area-inset-top, 0px)); bottom: auto;
+    transform: translateX(-50%); z-index: 60;
     max-width: calc(100vw - 32px); padding: 10px 14px; border-radius: 10px;
     background: var(--text); color: var(--bg); font-size: 12px; line-height: 1.5;
-    box-shadow: var(--shadow);
+    text-align: center; box-shadow: var(--shadow);
+    animation: toastIn .18s ease-out;
+  }
+  @keyframes toastIn {
+    from { opacity: 0; transform: translate(-50%, -8px); }
+    to { opacity: 1; transform: translate(-50%, 0); }
   }
   .modalMask {
     position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 50;
@@ -182,6 +188,7 @@
   .btn.danger { color: var(--danger); border-color: var(--border); }
   .btn.danger:hover { border-color: var(--danger); background: var(--danger-soft); }
   .btn.small { height: 30px; padding: 0 10px; font-size: 12px; }
+  .btn.copied { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
   .formHead { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
   .formHead h2 { margin: 0; }
   #formPanel.collapsed .formHead { margin-bottom: 0; }
@@ -1074,6 +1081,22 @@ function showToast(msg) {
   }
   showToast.timer = null;
 
+  // 复制成功后就地反馈：按钮短暂显示「已复制」，避免布局位移
+  function flashCopied(btn) {
+    if (!btn) return;
+    if (!btn.__label) btn.__label = btn.textContent;
+    if (btn.__flashTimer) window.clearTimeout(btn.__flashTimer);
+    if (!btn.style.minWidth) btn.style.minWidth = btn.offsetWidth + 'px';
+    btn.textContent = '已复制';
+    btn.classList.add('copied');
+    btn.__flashTimer = window.setTimeout(function () {
+      btn.textContent = btn.__label;
+      btn.classList.remove('copied');
+      btn.style.minWidth = '';
+      btn.__flashTimer = null;
+    }, 1600);
+  }
+
   function legacyCopy(text) {
     var ta = document.createElement('textarea');
     ta.value = text;
@@ -1115,13 +1138,14 @@ function showToast(msg) {
     window.setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
   }
 
-  function exportData() {
+  function exportData(btn) {
     if (!items.length) { setDataHint('还没有记录可导出'); return; }
     var text = buildExportText();
     if (isWeChat) {
       copyText(text, function (ok) {
         if (ok) {
           setDataHint('已复制备份数据（' + items.length + ' 条）');
+          flashCopied(btn);
           showToast(items.length > 50
             ? '备份已复制（' + items.length + ' 条），记录较多，建议粘贴到备忘录或电脑保存，不要发聊天框'
             : '备份数据已复制，请粘贴到备忘录或文件传输助手保存');
@@ -1432,8 +1456,8 @@ function renderList() {
     });
   }
 
-  quickExportBtn.addEventListener('click', exportData);
-  exportBtn.addEventListener('click', exportData);
+  quickExportBtn.addEventListener('click', function () { exportData(quickExportBtn); });
+  exportBtn.addEventListener('click', function () { exportData(exportBtn); });
 
   importBtn.addEventListener('click', function () { importFile.click(); });
 
@@ -1504,7 +1528,7 @@ function renderList() {
     if (!list.length) { showToast('当前筛选下没有记录'); return; }
     var text = buildShareText();
     copyText(text, function (ok) {
-      if (ok) showToast('文本已复制，可用于分享（不能用于恢复备份）');
+      if (ok) { flashCopied(copyTextBtn); showToast('文本已复制，可用于分享（不能用于恢复备份）'); }
       else openModal('share', text);
     });
   });
