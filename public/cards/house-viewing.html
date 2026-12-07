@@ -24,6 +24,8 @@
     --danger: #dc2626;
     --danger-soft: rgba(220, 38, 38, .1);
     --star: #f59e0b;
+    --mark-bg: #fde68a;
+    --mark-text: #422006;
     --shadow: 0 1px 2px rgba(15, 23, 42, .05), 0 10px 28px -18px rgba(15, 23, 42, .28);
   }
   @media (prefers-color-scheme: dark) {
@@ -42,6 +44,8 @@
       --danger: #f87171;
       --danger-soft: rgba(248, 113, 113, .12);
       --star: #fbbf24;
+      --mark-bg: rgba(250, 204, 21, .28);
+      --mark-text: #fde68a;
       --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 14px 34px -20px rgba(0, 0, 0, .9);
     }
   }
@@ -70,7 +74,7 @@
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 10px; }
   .field > span { font-size: 12px; color: var(--muted); }
-  input[type="text"], input[type="number"], input[type="date"], select, textarea {
+  input[type="text"], input[type="number"], input[type="date"], input[type="search"], select, textarea {
     width: 100%; height: 42px;
     padding: 0 12px;
     border: 1px solid var(--border); border-radius: 10px;
@@ -152,6 +156,9 @@
   .listHead h2 { margin: 0; }
   .listTools { display: flex; gap: 6px; }
   .listTools select { width: auto; height: 32px; font-size: 12px; padding: 0 8px; }
+  .searchToggle { width: 32px; height: 32px; padding: 0; flex: none; display: inline-flex; align-items: center; justify-content: center; }
+  .searchToggle[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+  .searchRow { margin: -2px 0 10px; }
   .rec {
     border: 1px solid var(--border); border-radius: 12px;
     padding: 10px 12px; margin-bottom: 8px;
@@ -172,6 +179,7 @@
   .badge.b-old { background: var(--warn-soft); color: var(--warn); }
   .recMeta { margin-top: 6px; font-size: 12px; color: var(--muted); line-height: 1.7; font-variant-numeric: tabular-nums; }
   .recMeta .starsTxt { color: var(--star); letter-spacing: 1px; }
+  mark { background: var(--mark-bg); color: var(--mark-text); border-radius: 3px; padding: 0 1px; }
   .recNote { margin: 5px 0 0; font-size: 12px; color: var(--text); opacity: .85; line-height: 1.6; word-break: break-word; white-space: pre-line; }
   .noteCount { float: right; font-style: normal; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
   .noteToggle { margin: 2px 0 0; padding: 2px 0; border: 0; background: transparent; color: var(--accent); font: inherit; font-size: 12px; cursor: pointer; }
@@ -274,6 +282,7 @@
     <div class="listHead">
       <h2>我的记录 <span class="note" id="countTag"></span></h2>
       <div class="listTools">
+        <button type="button" class="btn searchToggle" id="searchToggle" aria-expanded="false" aria-controls="searchRow" aria-label="搜索记录"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg></button>
         <select id="cityFilter" aria-label="按城市筛选"><option value="">全部城市</option></select>
         <select id="sortBy" aria-label="排序方式">
           <option value="visit">按看房日期</option>
@@ -281,6 +290,9 @@
           <option value="age">按房龄</option>
         </select>
       </div>
+    </div>
+    <div class="searchRow" id="searchRow" hidden>
+      <input type="search" id="searchInput" placeholder="搜小区 / 城市 / 备注 / 平台…" aria-label="按关键字搜索记录">
     </div>
     <div id="recordList"></div>
     <div class="loadMoreWrap">
@@ -357,6 +369,9 @@
   var cancelEditBtn = document.getElementById('cancelEdit');
   var cityFilter = document.getElementById('cityFilter');
   var sortBy = document.getElementById('sortBy');
+  var searchToggle = document.getElementById('searchToggle');
+  var searchRow = document.getElementById('searchRow');
+  var searchInput = document.getElementById('searchInput');
   var recordList = document.getElementById('recordList');
   var loadMoreBtn = document.getElementById('loadMoreBtn');
   var emptyHint = document.getElementById('emptyHint');
@@ -802,6 +817,7 @@
   }
 
   function buildCard(item) {
+    var kw = searchInput.value.trim().toLowerCase();
     var el = document.createElement('div');
     el.className = 'rec';
 
@@ -810,13 +826,13 @@
 
     var name = document.createElement('b');
     name.className = 'recName';
-    name.textContent = item.name;
+    name.innerHTML = highlightText(item.name, kw);
     head.appendChild(name);
 
     if (item.city) {
       var city = document.createElement('span');
       city.className = 'recCity';
-      city.textContent = item.city;
+      city.innerHTML = highlightText(item.city, kw);
       head.appendChild(city);
     }
 
@@ -867,19 +883,14 @@
       var st = document.createElement('span');
       st.className = 'starsTxt';
       st.textContent = starsText(item.rating);
-      if (lines.length) {
-        var firstLine = document.createElement('div');
-        firstLine.appendChild(st);
-        firstLine.appendChild(document.createTextNode(' · ' + lines[0]));
-        meta.appendChild(firstLine);
-        lines = lines.slice(1);
-      } else {
-        meta.appendChild(st);
-      }
+      var ratingLine = document.createElement('div');
+      ratingLine.className = 'recRating';
+      ratingLine.appendChild(st);
+      meta.appendChild(ratingLine);
     }
     for (var li = 0; li < lines.length; li++) {
       var lineEl = document.createElement('div');
-      lineEl.textContent = lines[li];
+      lineEl.innerHTML = highlightText(lines[li], kw);
       meta.appendChild(lineEl);
     }
     if (meta.childNodes.length) el.appendChild(meta);
@@ -887,12 +898,13 @@
     if (item.note) {
       var note = document.createElement('p');
       note.className = 'recNote';
-      note.textContent = item.note;
+      note.innerHTML = highlightText(item.note, kw);
       var longNote = item.note.length > 80;
+      var noteHit = !!kw && item.note.toLowerCase().indexOf(kw) >= 0;
       var noteExpanded = !!expandedNotes[item.id];
-      if (longNote && !noteExpanded) note.classList.add('clamped');
+      if (longNote && !noteHit && !noteExpanded) note.classList.add('clamped');
       el.appendChild(note);
-      if (longNote) {
+      if (longNote && !noteHit) {
         var noteToggle = document.createElement('button');
         noteToggle.type = 'button';
         noteToggle.className = 'noteToggle';
@@ -912,9 +924,9 @@
     if (item.listings.length) {
       var listing = document.createElement('div');
       listing.className = 'recListing';
-      listing.textContent = '挂牌均价：' + item.listings.map(function (l) {
+      listing.innerHTML = highlightText('挂牌均价：' + item.listings.map(function (l) {
         return (l.platform || '未注明平台') + ' ' + l.price + ' 元/㎡';
-      }).join(' · ');
+      }).join(' · '), kw);
       el.appendChild(listing);
     }
 
@@ -957,10 +969,39 @@
     return el;
   }
 
-  function renderList() {
+function escapeHtml(text) {
+    return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function highlightText(text, kw) {
+    text = String(text);
+    if (!kw) return escapeHtml(text);
+    var pattern = kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    var parts = text.split(new RegExp('(' + pattern + ')', 'gi'));
+    var out = '';
+    for (var i = 0; i < parts.length; i++) {
+      var piece = escapeHtml(parts[i]);
+      out += i % 2 === 1 ? '<mark>' + piece + '</mark>' : piece;
+    }
+    return out;
+  }
+
+function matchKeyword(item, kw) {
+    if (!kw) return true;
+    var parts = [item.name, item.city, item.dev, item.prop, item.note];
+    for (var ui = 0; ui < item.units.length; ui++) parts.push(item.units[ui].layout);
+    for (var lj = 0; lj < item.listings.length; lj++) parts.push(item.listings[lj].platform);
+    var hay = parts.join('\n').toLowerCase();
+    return hay.indexOf(kw) >= 0;
+  }
+
+function renderList() {
     var city = cityFilter.value;
     var mode = sortBy.value;
-    var list = items.filter(function (it) { return !city || it.city === city; });
+    var kw = searchInput.value.trim().toLowerCase();
+    var list = items.filter(function (it) {
+      return (!city || it.city === city) && matchKeyword(it, kw);
+    });
 
     list.sort(function (a, b) {
       if (mode === 'rating') {
@@ -979,12 +1020,19 @@
     for (var i = 0; i < shown.length; i++) {
       recordList.appendChild(buildCard(shown[i]));
     }
+    if (!items.length) {
+      emptyHint.textContent = '还没有记录，先点上方「＋ 新增记录」添加一条吧';
+    } else if (!list.length) {
+      emptyHint.textContent = kw
+        ? '没有找到匹配「' + searchInput.value.trim() + '」的记录，换个关键字试试'
+        : '这个城市下还没有记录';
+    }
     emptyHint.hidden = list.length > 0;
     var remaining = list.length - shown.length;
     loadMoreBtn.hidden = remaining <= 0;
     loadMoreBtn.textContent = '加载更多（还有 ' + remaining + ' 条）';
     countTag.textContent = '共 ' + items.length + ' 条' +
-      (city ? ' · 筛选出 ' + list.length + ' 条' : '') +
+      ((city || kw) ? ' · ' + (kw ? '搜索出 ' : '筛选出 ') + list.length + ' 条' : '') +
       (remaining > 0 ? ' · 已显示 ' + shown.length + ' 条' : '');
   }
 
@@ -1122,6 +1170,24 @@
   fNote.addEventListener('input', updateNoteCount);
   cityFilter.addEventListener('change', function () { visibleCount = PAGE; renderList(); });
   sortBy.addEventListener('change', function () { visibleCount = PAGE; renderList(); });
+  searchToggle.addEventListener('click', function () {
+    if (searchRow.hidden) {
+      searchRow.hidden = false;
+      searchToggle.setAttribute('aria-expanded', 'true');
+      searchInput.focus();
+    } else {
+      searchRow.hidden = true;
+      searchToggle.setAttribute('aria-expanded', 'false');
+      searchInput.value = '';
+      visibleCount = PAGE;
+      renderList();
+    }
+  });
+
+  searchInput.addEventListener('input', function () {
+    visibleCount = PAGE;
+    renderList();
+  });
 
   loadMoreBtn.addEventListener('click', function () {
     visibleCount += PAGE;
@@ -1202,6 +1268,9 @@
     compareIds = [];
     visibleCount = PAGE;
     expandedNotes = {};
+    searchInput.value = '';
+    searchRow.hidden = true;
+    searchToggle.setAttribute('aria-expanded', 'false');
     resetForm();
     try { localStorage.removeItem(KEY); } catch (e) { /* 忽略 */ }
     renderAll();
