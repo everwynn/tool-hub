@@ -124,6 +124,14 @@ export const cards: HtmlCard[] = [
     category: 'tool',
   },
   {
+    slug: 'signature-studio',
+    name: '签名工坊',
+    icon: '✍️',
+    desc: '手写签名或输入姓名排版：速度/压感笔宽、撤销重做、笔画平滑、作品命名、米字格/横线、11 种本机字体风格、横排/竖排落款/错落/下划线/落款印，导出透明 PNG/SVG，保存到本机并支持搜索、分批显示、批量删除、一键清空与 JSON 导出导入。字体来自本机，单文件离线可用。',
+    tags: ['手写签名', '本机字体', 'PNG/SVG'],
+    category: 'tool',
+  },
+  {
     slug: 'math-parallelogram',
     name: '平行四边形面积',
     icon: '📐',
