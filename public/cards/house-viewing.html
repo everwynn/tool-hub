@@ -111,6 +111,14 @@
     padding-right: 36px;
   }
   .listingRow input { height: 38px; font-size: 13px; padding: 0 10px; }
+  .inputUnit { position: relative; display: block; }
+  .inputUnit input { padding-right: 24px; }
+  .inputUnit > i {
+    position: absolute; right: 9px; top: 50%; transform: translateY(-50%);
+    font-style: normal; font-size: 12px; color: var(--muted);
+    pointer-events: none;
+  }
+  .inputUnit.u-wide input { padding-right: 50px; }
   .stars { display: flex; align-items: center; gap: 2px; }
   .star {
     width: 34px; height: 34px;
@@ -135,6 +143,11 @@
   .btn.danger { color: var(--danger); border-color: var(--border); }
   .btn.danger:hover { border-color: var(--danger); background: var(--danger-soft); }
   .btn.small { height: 30px; padding: 0 10px; font-size: 12px; }
+  .formHead { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+  .formHead h2 { margin: 0; }
+  #formPanel.collapsed .formHead { margin-bottom: 0; }
+  #formPanel.collapsed h2 { display: none; }
+  #formPanel.collapsed #recordForm { display: none; }
   .listHead { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
   .listHead h2 { margin: 0; }
   .listTools { display: flex; gap: 6px; }
@@ -161,10 +174,14 @@
   .recMeta .starsTxt { color: var(--star); letter-spacing: 1px; }
   .recNote { margin: 5px 0 0; font-size: 12px; color: var(--text); opacity: .85; line-height: 1.6; word-break: break-word; white-space: pre-line; }
   .noteCount { float: right; font-style: normal; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .noteToggle { margin: 2px 0 0; padding: 2px 0; border: 0; background: transparent; color: var(--accent); font: inherit; font-size: 12px; cursor: pointer; }
+  .noteToggle:hover { text-decoration: underline; }
+  .recNote.clamped { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .recListing { margin-top: 6px; font-size: 12px; color: var(--muted); line-height: 1.6; word-break: break-word; }
   .recListing b { color: var(--text); font-weight: 600; }
   .recActions { display: flex; gap: 6px; margin-top: 8px; }
   .recTime { margin-top: 8px; padding-top: 6px; border-top: 1px dashed var(--border); font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .loadMoreWrap { display: flex; justify-content: center; margin-top: 10px; }
   .emptyHint { margin: 6px 0; font-size: 12px; color: var(--muted); text-align: center; padding: 10px 0; }
   .cmpScroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
   table.cmp { border-collapse: collapse; width: 100%; font-size: 12px; }
@@ -197,8 +214,11 @@
     <p>记录看过的小区 · 自动算房龄 · 横向对比 · 数据只存本机</p>
   </header>
 
-  <section class="panel" aria-label="新增或编辑记录">
-    <h2 id="formTitle">新增记录</h2>
+  <section class="panel collapsed" id="formPanel" aria-label="新增或编辑记录">
+    <div class="formHead">
+      <h2 id="formTitle">新增记录</h2>
+      <button type="button" class="btn small" id="formToggle" aria-expanded="false">＋ 新增记录</button>
+    </div>
     <form id="recordForm" autocomplete="off">
       <div class="grid2">
         <label class="field"><span>小区名 *</span><input id="fName" type="text" required maxlength="40" placeholder="例如 阳光花园"></label>
@@ -263,7 +283,10 @@
       </div>
     </div>
     <div id="recordList"></div>
-    <p class="emptyHint" id="emptyHint">还没有记录，先在上面添加一条吧</p>
+    <div class="loadMoreWrap">
+      <button type="button" class="btn" id="loadMoreBtn" hidden>加载更多</button>
+    </div>
+    <p class="emptyHint" id="emptyHint">还没有记录，先点上方「＋ 新增记录」添加一条吧</p>
   </section>
 
   <section class="panel" aria-label="横向对比">
@@ -306,8 +329,13 @@
   var rating = 0;
   var compareIds = [];
   var listingSkipped = 0;
+  var PAGE = 10;
+  var visibleCount = PAGE;
+  var expandedNotes = {};
 
   var recordForm = document.getElementById('recordForm');
+  var formPanel = document.getElementById('formPanel');
+  var formToggle = document.getElementById('formToggle');
   var formTitle = document.getElementById('formTitle');
   var fName = document.getElementById('fName');
   var fCity = document.getElementById('fCity');
@@ -330,6 +358,7 @@
   var cityFilter = document.getElementById('cityFilter');
   var sortBy = document.getElementById('sortBy');
   var recordList = document.getElementById('recordList');
+  var loadMoreBtn = document.getElementById('loadMoreBtn');
   var emptyHint = document.getElementById('emptyHint');
   var countTag = document.getElementById('countTag');
   var compareHint = document.getElementById('compareHint');
@@ -511,6 +540,12 @@
     noteCount.textContent = fNote.value.length + ' / 2000';
   }
 
+  function setFormCollapsed(collapsed) {
+    formPanel.classList.toggle('collapsed', collapsed);
+    formToggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+    formToggle.textContent = collapsed ? (editingId ? '继续编辑' : '＋ 新增记录') : '收起';
+  }
+
   // ---- 户型行管理 ----
   function makeUnitRow(unit) {
     var row = document.createElement('div');
@@ -530,9 +565,17 @@
     area.inputMode = 'decimal';
     area.min = '0';
     area.step = 'any';
-    area.placeholder = '面积 ㎡';
+    area.placeholder = '面积';
     area.setAttribute('aria-label', '面积（㎡）');
     if (unit && unit.area) area.value = unit.area;
+
+    var areaWrap = document.createElement('span');
+    areaWrap.className = 'inputUnit';
+    areaWrap.appendChild(area);
+    var areaUnit = document.createElement('i');
+    areaUnit.textContent = '㎡';
+    areaUnit.setAttribute('aria-hidden', 'true');
+    areaWrap.appendChild(areaUnit);
 
     var price = document.createElement('input');
     price.type = 'number';
@@ -540,9 +583,17 @@
     price.inputMode = 'decimal';
     price.min = '0';
     price.step = 'any';
-    price.placeholder = '总价 万';
+    price.placeholder = '总价';
     price.setAttribute('aria-label', '总价（万元）');
     if (unit && unit.price) price.value = unit.price;
+
+    var priceWrap = document.createElement('span');
+    priceWrap.className = 'inputUnit';
+    priceWrap.appendChild(price);
+    var priceUnit = document.createElement('i');
+    priceUnit.textContent = '万';
+    priceUnit.setAttribute('aria-hidden', 'true');
+    priceWrap.appendChild(priceUnit);
 
     var visit = document.createElement('input');
     visit.type = 'date';
@@ -558,8 +609,8 @@
     del.addEventListener('click', function () { row.remove(); });
 
     row.appendChild(layout);
-    row.appendChild(area);
-    row.appendChild(price);
+    row.appendChild(areaWrap);
+    row.appendChild(priceWrap);
     row.appendChild(visit);
     row.appendChild(del);
     return row;
@@ -589,9 +640,17 @@
     price.inputMode = 'numeric';
     price.min = '0';
     price.step = '1';
-    price.placeholder = '均价 元/㎡';
+    price.placeholder = '均价';
     price.setAttribute('aria-label', '挂牌均价（元/㎡）');
     if (listing && listing.price) price.value = listing.price;
+
+    var priceWrap = document.createElement('span');
+    priceWrap.className = 'inputUnit u-wide';
+    priceWrap.appendChild(price);
+    var priceUnit = document.createElement('i');
+    priceUnit.textContent = '元/㎡';
+    priceUnit.setAttribute('aria-hidden', 'true');
+    priceWrap.appendChild(priceUnit);
 
     var del = document.createElement('button');
     del.type = 'button';
@@ -601,7 +660,7 @@
     del.addEventListener('click', function () { row.remove(); });
 
     row.appendChild(platform);
-    row.appendChild(price);
+    row.appendChild(priceWrap);
     row.appendChild(del);
     return row;
   }
@@ -655,6 +714,7 @@
     cancelEditBtn.hidden = true;
     updateAgeHint();
     updateNoteCount();
+    setFormCollapsed(true);
   }
 
   function fillForm(item) {
@@ -684,6 +744,7 @@
     cancelEditBtn.hidden = false;
     updateAgeHint();
     updateNoteCount();
+    setFormCollapsed(false);
     window.scrollTo(0, 0);
     fName.focus();
   }
@@ -827,7 +888,25 @@
       var note = document.createElement('p');
       note.className = 'recNote';
       note.textContent = item.note;
+      var longNote = item.note.length > 80;
+      var noteExpanded = !!expandedNotes[item.id];
+      if (longNote && !noteExpanded) note.classList.add('clamped');
       el.appendChild(note);
+      if (longNote) {
+        var noteToggle = document.createElement('button');
+        noteToggle.type = 'button';
+        noteToggle.className = 'noteToggle';
+        noteToggle.textContent = noteExpanded ? '收起' : '展开备注';
+        noteToggle.setAttribute('aria-expanded', noteExpanded ? 'true' : 'false');
+        noteToggle.addEventListener('click', function () {
+          var next = !expandedNotes[item.id];
+          expandedNotes[item.id] = next;
+          note.classList.toggle('clamped', !next);
+          noteToggle.textContent = next ? '收起' : '展开备注';
+          noteToggle.setAttribute('aria-expanded', next ? 'true' : 'false');
+        });
+        el.appendChild(noteToggle);
+      }
     }
 
     if (item.listings.length) {
@@ -895,12 +974,18 @@
       return latestVisit(b).localeCompare(latestVisit(a));
     });
 
+    var shown = list.slice(0, visibleCount);
     recordList.innerHTML = '';
-    for (var i = 0; i < list.length; i++) {
-      recordList.appendChild(buildCard(list[i]));
+    for (var i = 0; i < shown.length; i++) {
+      recordList.appendChild(buildCard(shown[i]));
     }
     emptyHint.hidden = list.length > 0;
-    countTag.textContent = '共 ' + items.length + ' 条' + (city ? ' · 筛选出 ' + list.length + ' 条' : '');
+    var remaining = list.length - shown.length;
+    loadMoreBtn.hidden = remaining <= 0;
+    loadMoreBtn.textContent = '加载更多（还有 ' + remaining + ' 条）';
+    countTag.textContent = '共 ' + items.length + ' 条' +
+      (city ? ' · 筛选出 ' + list.length + ' 条' : '') +
+      (remaining > 0 ? ' · 已显示 ' + shown.length + ' 条' : '');
   }
 
   function renderCompare() {
@@ -1035,8 +1120,23 @@
   fYear.addEventListener('input', updateAgeHint);
   fMonth.addEventListener('change', updateAgeHint);
   fNote.addEventListener('input', updateNoteCount);
-  cityFilter.addEventListener('change', renderList);
-  sortBy.addEventListener('change', renderList);
+  cityFilter.addEventListener('change', function () { visibleCount = PAGE; renderList(); });
+  sortBy.addEventListener('change', function () { visibleCount = PAGE; renderList(); });
+
+  loadMoreBtn.addEventListener('click', function () {
+    visibleCount += PAGE;
+    renderList();
+  });
+
+  formToggle.addEventListener('click', function () {
+    if (formPanel.classList.contains('collapsed')) {
+      setFormCollapsed(false);
+      window.scrollTo(0, 0);
+      fName.focus();
+    } else {
+      setFormCollapsed(true);
+    }
+  });
 
   for (var i = 0; i < starBtns.length; i++) {
     starBtns[i].addEventListener('click', function (event) {
@@ -1100,6 +1200,8 @@
     if (!window.confirm('确定清空全部 ' + items.length + ' 条记录？建议先导出备份，此操作不可恢复。')) return;
     items = [];
     compareIds = [];
+    visibleCount = PAGE;
+    expandedNotes = {};
     resetForm();
     try { localStorage.removeItem(KEY); } catch (e) { /* 忽略 */ }
     renderAll();
@@ -1112,6 +1214,7 @@
   updateAgeHint();
   renderStars();
   updateNoteCount();
+  setFormCollapsed(true);
   renderAll();
 })();
 </script>
