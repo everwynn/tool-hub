@@ -71,6 +71,31 @@
   .storageTip span { flex: 1 1 220px; }
   .storageTip .btn { flex: none; height: 28px; padding: 0 10px; font-size: 12px; background: var(--surface); }
   .storageTip .btn:disabled { opacity: .5; cursor: not-allowed; }
+  [hidden] { display: none !important; }
+  .toast {
+    position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 60;
+    max-width: calc(100vw - 32px); padding: 10px 14px; border-radius: 10px;
+    background: var(--text); color: var(--bg); font-size: 12px; line-height: 1.5;
+    box-shadow: var(--shadow);
+  }
+  .modalMask {
+    position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 50;
+    display: flex; align-items: center; justify-content: center;
+    padding: 16px; background: rgba(2, 6, 23, .5);
+  }
+  .modal {
+    width: 100%; max-width: 560px; max-height: 86vh;
+    display: flex; flex-direction: column;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; padding: 14px; box-shadow: var(--shadow);
+  }
+  .modalHead { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+  .modalHead h2 { margin: 0; font-size: 15px; }
+  .modalClose { width: 30px; height: 30px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font-size: 20px; line-height: 1; cursor: pointer; }
+  .modalClose:hover { background: var(--surface-2); color: var(--text); }
+  .modalTip { margin: 0 0 8px; font-size: 12px; line-height: 1.6; color: var(--muted); }
+  .modal textarea { flex: 1 1 auto; min-height: 180px; max-height: 50vh; resize: vertical; font-family: ui-monospace, Consolas, monospace; }
+  .modalActions { display: flex; gap: 8px; margin-top: 10px; justify-content: flex-end; }
   .panel {
     background: var(--surface);
     border: 1px solid var(--border);
@@ -326,6 +351,8 @@
     <div class="btnRow">
       <button type="button" class="btn" id="exportBtn">导出 JSON</button>
       <button type="button" class="btn" id="importBtn">导入 JSON</button>
+      <button type="button" class="btn" id="pasteImportBtn">粘贴导入</button>
+      <button type="button" class="btn" id="copyTextBtn">复制文本</button>
       <button type="button" class="btn danger" id="clearBtn">清空全部</button>
       <input type="file" id="importFile" accept=".json,application/json" hidden>
     </div>
@@ -334,6 +361,23 @@
 
   <p class="hint">房龄按建成时间粗算，仅供参考；数据只保存在本机浏览器，可导出备份。</p>
 </main>
+
+<div class="modalMask" id="modalMask" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modalHead">
+      <h2 id="modalTitle">导出备份</h2>
+      <button type="button" class="modalClose" id="modalClose" aria-label="关闭">×</button>
+    </div>
+    <p class="modalTip" id="modalTip"></p>
+    <textarea id="modalText" spellcheck="false" aria-label="备份数据文本"></textarea>
+    <div class="modalActions">
+      <button type="button" class="btn" id="modalShare" hidden>复制可读文本</button>
+      <button type="button" class="btn" id="modalCopy">复制</button>
+      <button type="button" class="btn primary" id="modalImport" hidden>解析并导入</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast" hidden></div>
 
 <datalist id="cityList"></datalist>
 <datalist id="platformList">
@@ -394,6 +438,18 @@
   var compareWrap = document.getElementById('compareWrap');
   var exportBtn = document.getElementById('exportBtn');
   var quickExportBtn = document.getElementById('quickExportBtn');
+  var pasteImportBtn = document.getElementById('pasteImportBtn');
+  var copyTextBtn = document.getElementById('copyTextBtn');
+  var modalMask = document.getElementById('modalMask');
+  var modalTitle = document.getElementById('modalTitle');
+  var modalTip = document.getElementById('modalTip');
+  var modalText = document.getElementById('modalText');
+  var modalCopy = document.getElementById('modalCopy');
+  var modalShare = document.getElementById('modalShare');
+  var modalImport = document.getElementById('modalImport');
+  var modalClose = document.getElementById('modalClose');
+  var toastEl = document.getElementById('toast');
+  var isWeChat = /MicroMessenger/i.test(navigator.userAgent);
   var importBtn = document.getElementById('importBtn');
   var importFile = document.getElementById('importFile');
   var clearBtn = document.getElementById('clearBtn');
@@ -1010,7 +1066,148 @@ function matchKeyword(item, kw) {
     return hay.indexOf(kw) >= 0;
   }
 
-function renderList() {
+function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.hidden = false;
+    if (showToast.timer) window.clearTimeout(showToast.timer);
+    showToast.timer = window.setTimeout(function () { toastEl.hidden = true; }, 2600);
+  }
+  showToast.timer = null;
+
+  function legacyCopy(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '0';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    document.body.removeChild(ta);
+    return ok;
+  }
+
+  function copyText(text, cb) {
+    if (legacyCopy(text)) { cb(true); return; }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { cb(true); }, function () { cb(false); });
+    } else {
+      cb(false);
+    }
+  }
+
+  function buildExportText() {
+    var payload = { version: 1, exportedAt: new Date().toISOString(), items: items };
+    return JSON.stringify(payload, null, 2);
+  }
+
+  function downloadText(text) {
+    var blob = new Blob([text], { type: 'application/json' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = '看房记录-' + todayStr() + '.json';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+
+  function exportData() {
+    if (!items.length) { setDataHint('还没有记录可导出'); return; }
+    var text = buildExportText();
+    if (isWeChat) {
+      copyText(text, function (ok) {
+        if (ok) {
+          setDataHint('已复制备份数据（' + items.length + ' 条）');
+          showToast(items.length > 50
+            ? '备份已复制（' + items.length + ' 条），记录较多，建议粘贴到备忘录或电脑保存，不要发聊天框'
+            : '备份数据已复制，请粘贴到备忘录或文件传输助手保存');
+        } else {
+          openModal('export', text);
+        }
+      });
+      return;
+    }
+    downloadText(text);
+    setDataHint('已导出 ' + items.length + ' 条记录');
+  }
+
+  function importRawItems(rawItems) {
+    var known = {};
+    items.forEach(function (it) { known[it.id] = true; });
+    var added = 0;
+    rawItems.forEach(function (raw) {
+      var it = normalizeItem(raw);
+      if (!it || known[it.id]) return;
+      items.push(it);
+      known[it.id] = true;
+      added++;
+    });
+    save();
+    renderAll();
+    return added;
+  }
+
+  function openModal(mode, text) {
+    if (mode === 'export') {
+      modalTitle.textContent = '导出备份';
+      modalTip.textContent = '微信内无法直接下载文件。点「复制」保存到备忘录或文件传输助手；也可点右上角 ··· → 在浏览器打开后导出文件。';
+      modalText.readOnly = true;
+      modalCopy.hidden = false;
+      modalShare.hidden = false;
+      modalImport.hidden = true;
+    } else if (mode === 'share') {
+      modalTitle.textContent = '复制文本';
+      modalTip.textContent = '自动复制失败时，可长按文本全选后手动复制。文本仅用于分享，不能用于恢复备份。';
+      modalText.readOnly = true;
+      modalCopy.hidden = false;
+      modalShare.hidden = true;
+      modalImport.hidden = true;
+    } else {
+      modalTitle.textContent = '粘贴导入';
+      modalTip.textContent = '把之前复制的备份内容整段粘贴进来（JSON 格式），无需逐条输入；支持完整导出内容或记录数组。';
+      modalText.readOnly = false;
+      modalCopy.hidden = true;
+      modalShare.hidden = true;
+      modalImport.hidden = false;
+    }
+    modalText.value = text || '';
+    modalMask.hidden = false;
+    if (mode === 'import') modalText.focus();
+    else modalText.select();
+  }
+
+  function closeModal() {
+    modalMask.hidden = true;
+  }
+
+  function buildShareText() {
+    var list = currentList();
+    var blocks = [];
+    for (var i = 0; i < list.length; i++) {
+      var it = list[i];
+      var lines = [];
+      var head = it.name + (it.city ? '（' + it.city + '）' : '');
+      var age = ageOf(it);
+      if (age) head += age.text === '期房' ? ' · 期房' : ' · 房龄约 ' + age.text;
+      lines.push(head);
+      if (it.rating) lines.push('评分：' + starsText(it.rating) + '（' + it.rating + ' 星）');
+      for (var ui = 0; ui < it.units.length; ui++) lines.push(unitLine(it.units[ui]));
+      if (it.listings.length) {
+        lines.push('挂牌均价：' + it.listings.map(function (l) {
+          return (l.platform || '未注明平台') + ' ' + l.price + ' 元/㎡';
+        }).join(' · '));
+      }
+      if (it.note) lines.push('备注：' + it.note);
+      blocks.push(lines.join('\n'));
+    }
+    return blocks.join('\n\n——————\n\n');
+  }
+
+function currentList() {
     var city = cityFilter.value;
     var mode = sortBy.value;
     var kw = searchInput.value.trim().toLowerCase();
@@ -1029,6 +1226,13 @@ function renderList() {
       }
       return latestVisit(b).localeCompare(latestVisit(a));
     });
+    return list;
+  }
+
+function renderList() {
+    var city = cityFilter.value;
+    var kw = searchInput.value.trim().toLowerCase();
+    var list = currentList();
 
     var shown = list.slice(0, visibleCount);
     recordList.innerHTML = '';
@@ -1228,22 +1432,8 @@ function renderList() {
     });
   }
 
-  quickExportBtn.addEventListener('click', function () { exportBtn.click(); });
-
-exportBtn.addEventListener('click', function () {
-    if (!items.length) { setDataHint('还没有记录可导出'); return; }
-    var payload = { version: 1, exportedAt: new Date().toISOString(), items: items };
-    var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-    var url = URL.createObjectURL(blob);
-    var a = document.createElement('a');
-    a.href = url;
-    a.download = '看房记录-' + todayStr() + '.json';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    window.setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
-    setDataHint('已导出 ' + items.length + ' 条记录');
-  });
+  quickExportBtn.addEventListener('click', exportData);
+  exportBtn.addEventListener('click', exportData);
 
   importBtn.addEventListener('click', function () { importFile.click(); });
 
@@ -1258,18 +1448,7 @@ exportBtn.addEventListener('click', function () {
         if (data && Array.isArray(data.items)) incoming = data.items;
         else if (Array.isArray(data)) incoming = data;
         if (!incoming) { setDataHint('导入失败：文件里没有记录数据'); importFile.value = ''; return; }
-        var known = {};
-        items.forEach(function (it) { known[it.id] = true; });
-        var added = 0;
-        incoming.forEach(function (raw) {
-          var it = normalizeItem(raw);
-          if (!it || known[it.id]) return;
-          items.push(it);
-          known[it.id] = true;
-          added++;
-        });
-        save();
-        renderAll();
+        var added = importRawItems(incoming);
         setDataHint('导入完成：新增 ' + added + ' 条' + (added < incoming.length ? '，其余重复已跳过' : ''));
       } catch (e) {
         setDataHint('导入失败：不是有效的 JSON 文件');
@@ -1302,6 +1481,74 @@ exportBtn.addEventListener('click', function () {
   renderStars();
   updateNoteCount();
   setFormCollapsed(true);
+
+  if (isWeChat) {
+    var tipSpan = document.querySelector('.storageTip span');
+    if (tipSpan) tipSpan.textContent = '数据只保存在本浏览器缓存，微信内无法下载文件，导出将复制备份数据；换浏览器或清缓存会丢失，建议定期备份。';
+    quickExportBtn.textContent = '复制备份';
+    exportBtn.textContent = '复制备份（JSON）';
+  }
+
+  pasteImportBtn.addEventListener('click', function () {
+    openModal('import', '');
+    if (navigator.clipboard && navigator.clipboard.readText) {
+      navigator.clipboard.readText().then(function (text) {
+        if (text && !modalText.value) modalText.value = text;
+      }, function () { /* 忽略：手动粘贴即可 */ });
+    }
+  });
+
+  copyTextBtn.addEventListener('click', function () {
+    if (!items.length) { showToast('还没有记录可复制'); return; }
+    var list = currentList();
+    if (!list.length) { showToast('当前筛选下没有记录'); return; }
+    var text = buildShareText();
+    copyText(text, function (ok) {
+      if (ok) showToast('文本已复制，可用于分享（不能用于恢复备份）');
+      else openModal('share', text);
+    });
+  });
+
+  modalClose.addEventListener('click', closeModal);
+  modalMask.addEventListener('click', function (event) {
+    if (event.target === modalMask) closeModal();
+  });
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape' && !modalMask.hidden) closeModal();
+  });
+  modalCopy.addEventListener('click', function () {
+    copyText(modalText.value, function (ok) {
+      if (ok) { showToast('已复制到剪贴板'); closeModal(); }
+      else showToast('复制失败，请长按文本全选手动复制');
+    });
+  });
+
+  modalShare.addEventListener('click', function () {
+    var list = currentList();
+    if (!list.length) { showToast('当前筛选下没有记录'); return; }
+    var text = buildShareText();
+    copyText(text, function (ok) {
+      if (ok) { showToast('文本已复制，可用于分享（不能用于恢复备份）'); closeModal(); }
+      else openModal('share', text);
+    });
+  });
+  modalImport.addEventListener('click', function () {
+    var text = modalText.value.trim();
+    if (!text) { showToast('请先粘贴备份内容'); modalText.focus(); return; }
+    var incoming = null;
+    try {
+      var data = JSON.parse(text);
+      if (data && Array.isArray(data.items)) incoming = data.items;
+      else if (Array.isArray(data)) incoming = data;
+    } catch (e) { incoming = null; }
+    if (!incoming) { showToast('解析失败：内容不是有效的备份 JSON'); return; }
+    var added = importRawItems(incoming);
+    closeModal();
+    var msg = '导入完成：新增 ' + added + ' 条' + (added < incoming.length ? '，其余重复已跳过' : '');
+    setDataHint(msg);
+    showToast(msg);
+  });
+
   renderAll();
 })();
 </script>
