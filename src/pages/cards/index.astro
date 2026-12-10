@@ -8,7 +8,7 @@ const initial = cards[0];
 
 <BaseLayout
   title="HTML 卡片 - ToolHub"
-  description={`${cardCount} 个可下载的单文件 HTML 卡片：日历表、记账本、习惯打卡、猜成语、诗文默写、倒数日、图解数学等。零依赖、离线可用，下载后用任意浏览器打开`}
+  description={`${cardCount} 个可下载的单文件 HTML 卡片：日历表、活动抽奖、记账本、习惯打卡、猜成语、诗文默写、倒数日、图解数学等。零依赖、离线可用，下载后用任意浏览器打开`}
 >
   <article class="max-w-5xl mx-auto px-6 py-10">
     <header class="mb-8">
@@ -74,6 +74,8 @@ const initial = cards[0];
             title={`${initial.name}预览`}
             loading="lazy"
             data-card
+            allow="fullscreen"
+            allowfullscreen
             class="block w-full h-[460px] md:h-[520px] border-0"
           ></iframe>
         </div>

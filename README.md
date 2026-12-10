@@ -42,7 +42,7 @@ share-map 由 `scripts/generate-share-map.js` 在 prebuild 阶段生成，**已�
 
 `/cards/` 收录单文件 HTML 卡片：功能、样式、脚本全部内联在一个 HTML 文件里，零外部请求、`file://` 可离线打开、可单独下载。卡片分两组：
 
-- **工具卡片**（13 张）：日历表、时间戳转换、转盘、秒表计时、书签整理、记账本、习惯打卡、猜成语、诗文默写、倒数日、房龄计算器、看房记录、签名工坊
+- **工具卡片**（14 张）：日历表、时间戳转换、转盘、活动抽奖、秒表计时、书签整理、记账本、习惯打卡、猜成语、诗文默写、倒数日、房龄计算器、看房记录、签名工坊
 - **图解数学**（19 张）：平行四边形面积、相遇问题、鸡兔同笼、分数除法、圆面积、三角形面积、梯形面积、圆的周长、追及问题、异分母分数加减、植树问题、乘法分配律、平均数、长方体体积、圆柱体积、圆锥体积、百分数·折扣、按比例分配、负数与数轴——每张按「问题 → 操作 → 结论 → 口诀/易错点」四段式组织，支持手动操作与「▶ 自动演示」双模式，手动操作会自动中断播放
 
 卡片文件在 `public/cards/{slug}.html`，目录页在 `src/pages/cards/index.astro`，元数据维护在 `src/data/cards.ts`（`cards` 数组 + `cardCategories` 分组，`category: 'tool' | 'learn'`）。
@@ -64,7 +64,7 @@ share-map 由 `scripts/generate-share-map.js` 在 prebuild 阶段生成，**已�
 ├── .github/workflows/
 │   └── deploy.yml       # GitHub Pages 自动部署
 ├── public/
-│   ├── cards/           # 单文件 HTML 卡片（13 工具卡 + 19 图解数学）
+│   ├── cards/           # 单文件 HTML 卡片（14 工具卡 + 19 图解数学）
 │   └── ...              # favicon 等静态资源
 ├── scripts/
 │   └── generate-share-map.js  # 生成分享 token 映射（prebuild）
@@ -74,7 +74,7 @@ share-map 由 `scripts/generate-share-map.js` 在 prebuild 阶段生成，**已�
 │   │   └── ...          # Header/Footer/VisitCounter/分享组件
 │   ├── data/
 │   │   ├── tools.ts     # 工具数据源（37 工具 + 7 分类 + 常用排序）
-│   │   ├── cards.ts     # HTML 卡片数据源（32 张卡 + 2 个分组）
+│   │   ├── cards.ts     # HTML 卡片数据源（33 张卡 + 2 个分组）
 │   │   └── share-map.json     # 分享 token 映射（自动生成）
 │   ├── integrations/
 │   │   └── fixBaseLinks.mjs   # 构建后为静态链接补 /tool-hub/ 前缀
